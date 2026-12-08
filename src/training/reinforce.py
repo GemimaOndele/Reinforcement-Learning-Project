@@ -60,3 +60,24 @@ def train_reinforce(
             pending.clear()
             pending_indices.clear()
     return logs
+
+
+def evaluate_reinforce(
+    env: Any, agent: ReinforceAgent, episodes: int = 100,
+    seed: int = 10_000,
+) -> list[EpisodeLog]:
+    """Évalue une politique sans mise à jour, avec sélection d'action déterministe."""
+    if episodes <= 0:
+        raise ValueError("episodes doit être strictement positif.")
+    logs: list[EpisodeLog] = []
+    for episode_index in range(episodes):
+        _trajectory, total_reward = collect_episode(
+            env, agent, seed=seed + episode_index, deterministic=True
+        )
+        logs.append(EpisodeLog(
+            episode=episode_index + 1,
+            reward=total_reward,
+            length=len(_trajectory.actions),
+            policy_loss=None,
+        ))
+    return logs

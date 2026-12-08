@@ -50,7 +50,7 @@ def write_metrics(path: Path, logs: list[Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(
-            stream, fieldnames=["episode", "reward", "length", "policy_loss"]
+            stream, fieldnames=["episode", "reward", "length", "policy_loss", "stop_count", "stop_rate"]
         )
         writer.writeheader()
         for log in logs:
@@ -122,6 +122,7 @@ def main() -> None:
                 "mean_reward": mean_reward,
                 "std_reward": statistics.pstdev(rewards),
                 "mean_length": statistics.fmean(log.length for log in eval_logs),
+                "mean_stop_rate": statistics.fmean(log.stop_rate for log in eval_logs),
             })
             if mean_reward > best_validation_reward:
                 best_validation_reward = mean_reward
@@ -136,7 +137,7 @@ def main() -> None:
         write_metrics(args.output_dir / "train_metrics.csv", train_logs)
         with (args.output_dir / "eval_metrics.csv").open("w", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(
-                stream, fieldnames=["episode", "mean_reward", "std_reward", "mean_length"]
+                stream, fieldnames=["episode", "mean_reward", "std_reward", "mean_length", "mean_stop_rate"]
             )
             writer.writeheader()
             writer.writerows(validation_history)

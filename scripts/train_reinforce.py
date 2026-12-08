@@ -1,0 +1,119 @@
+"""CLI R1 pour entraîner et évaluer REINFORCE avec une factory Gymnasium.
+
+Exemple :
+python scripts/train_reinforce.py \
+  --train-env-factory mon_projet.env:create_train_env \
+  --eval-env-factory mon_projet.env:create_validation_env \
+  --episodes 1000 --eval-episodes 100 --output-dir results/reinforce/run_01
+
+Les factories doivent retourner un environnement Gymnasium et accepter les
+arguments JSON passés par --train-env-kwargs / --eval-env-kwargs.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import importlib
+import json
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Callable
+
+from src.agents.reinforce import ReinforceAgent, ReinforceConfig
+from src.training.reinforce import evaluate_reinforce, train_reinforce
+
+
+def load_factory(spec: str) -> Callable[..., Any]:
+    """Charge une factory au format package.module:function."""
+    if ":" not in spec:
+        raise ValueError("La factory doit être au format package.module:function")
+    module_name, function_name = spec.split(":", 1)
+    module = importlib.import_module(module_name)
+    factory = getattr(module, function_name)
+    if not callable(factory):
+        raise TypeError(f"{spec} n'est pas appelable")
+    return factory
+
+
+def write_metrics(path: Path, logs: list[Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(
+            stream, fieldnames=["episode", "reward", "length", "policy_loss"]
+        )
+        writer.writeheader()
+        for log in logs:
+            writer.writerow(asdict(log))
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Entraînement REINFORCE — R1")
+    parser.add_argument("--train-env-factory", required=True)
+    parser.add_argument("--eval-env-factory", required=True)
+    parser.add_argument("--train-env-kwargs", default="{}")
+    parser.add_argument("--eval-env-kwargs", default="{}")
+    parser.add_argument("--episodes", type=int, default=1000)
+    parser.add_argument("--eval-episodes", type=int, default=100)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--learning-rate", type=float, default=1e-4)
+    parser.add_argument("--gamma", type=float, default=0.99)
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--output-dir", type=Path, required=True)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    if args.episodes <= 0 or args.eval_episodes <= 0 or args.batch_size <= 0:
+        raise ValueError("episodes, eval-episodes et batch-size doivent être > 0")
+    train_kwargs = json.loads(args.train_env_kwargs)
+    eval_kwargs = json.loads(args.eval_env_kwargs)
+    if not isinstance(train_kwargs, dict) or not isinstance(eval_kwargs, dict):
+        raise ValueError("Les arguments des factories doivent être des objets JSON")
+
+    config = ReinforceConfig(
+        learning_rate=args.learning_rate, gamma=args.gamma, device=args.device
+    )
+    agent = ReinforceAgent(config)
+    train_env = load_factory(args.train_env_factory)(**train_kwargs)
+    eval_env = load_factory(args.eval_env_factory)(**eval_kwargs)
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        train_logs = train_reinforce(
+            train_env, agent, episodes=args.episodes,
+            batch_size=args.batch_size, seed=args.seed,
+        )
+        eval_logs = evaluate_reinforce(
+            eval_env, agent, episodes=args.eval_episodes,
+            seed=args.seed + 1_000_000,
+        )
+        agent.save(args.output_dir / "reinforce_checkpoint.pt")
+        write_metrics(args.output_dir / "train_metrics.csv", train_logs)
+        write_metrics(args.output_dir / "eval_metrics.csv", eval_logs)
+        metadata = {
+            "agent": "REINFORCE",
+            "seed": args.seed,
+            "config": asdict(config),
+            "episodes": args.episodes,
+            "eval_episodes": args.eval_episodes,
+            "batch_size": args.batch_size,
+            "train_env_factory": args.train_env_factory,
+            "eval_env_factory": args.eval_env_factory,
+            "train_env_kwargs": train_kwargs,
+            "eval_env_kwargs": eval_kwargs,
+            "note": "La politique reçoit uniquement les observations et récompenses de l'environnement.",
+        }
+        (args.output_dir / "run_config.json").write_text(
+            json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+    finally:
+        for env in (train_env, eval_env):
+            close = getattr(env, "close", None)
+            if callable(close):
+                close()
+
+
+if __name__ == "__main__":
+    main()

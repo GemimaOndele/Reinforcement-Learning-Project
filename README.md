@@ -9,10 +9,10 @@ Assistant de tri et de contrôle des photographies de missions d'inspection et d
 | --- | --- | --- |
 | Gémima | R1-reinforce | REINFORCE, coordination, intégration |
 | Aminata | R2-data-classifier | Dataset et CNN de référence |
-| Elias | R3-environment-dqn | Gymnasium et DQN |
-| Omar | R4-sarsa-evaluation | SARSA, évaluation et MVP Streamlit |
+| Elias | R3-environment-dqn | Gymnasium, tests de l'environnement, DQN comparatif facultatif |
+| Omar | R4-sarsa-evaluation | Évaluation REINFORCE, robustesse, MVP Streamlit, SARSA comparatif facultatif |
 
-Développement sur les branches de rôle, PR vers dev après tests/revue ; main réservé à la version stable. Le cahier des charges mentionne DQN et SARSA ; ils sont conservés comme comparateurs par précaution jusqu'à confirmation du périmètre du sujet 2.
+Développement sur les branches de rôle, PR vers dev après tests/revue ; main réservé à la version stable. Consigne orale de l'enseignante confirmée par Gémima le 08/12/2026 : le groupe a choisi exclusivement le sujet 2, REINFORCE. DQN et SARSA ne sont pas des sujets du groupe ni des livrables obligatoires ; ils peuvent servir de comparateurs secondaires si le temps le permet. Priorité absolue : CNN seul vs CNN + REINFORCE, robustesse et MVP.
 
 ## Données
 Intel Image Classification : https://www.kaggle.com/datasets/puneet6060/intel-image-classification

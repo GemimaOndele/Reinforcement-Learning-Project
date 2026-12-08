@@ -9,7 +9,7 @@ Cette implémentation suit docs/INTERFACES.md : observation RGB uint8, 224×224�
 - src/agents/reinforce.py : politique CNN catégorielle, sélection d'action, retours actualisés, mise à jour REINFORCE, sauvegarde/chargement.
 - src/training/reinforce.py : collecte d'épisodes, entraînement par lots on-policy avec callback de validation, et évaluation déterministe sans mise à jour.
 - scripts/train_reinforce.py : runner reproductible avec validation périodique, CSV et sauvegarde du meilleur checkpoint.
-- scripts/plot_reinforce.py : courbes d'entraînement et de validation à partir des métriques CSV.
+- scripts/plot_reinforce.py : courbes d'entraînement, récompense de validation et taux d'action STOP à partir des métriques CSV.
 - tests/test_reinforce.py : 15 tests couvrant les retours, actions, mise à jour, sauvegarde, collecte Gymnasium, lots, évaluation déterministe, longueurs variables, callback et moyenne glissante.
 
 La politique échantillonne une action pendant l'entraînement. Pour une évaluation reproductible sans mise à jour des poids, utiliser `evaluate_reinforce(env, agent, episodes=..., seed=...)` depuis `src.training` ; la fonction utilise `deterministic=True` et renvoie des journaux `EpisodeLog`.

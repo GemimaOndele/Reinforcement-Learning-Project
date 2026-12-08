@@ -1,0 +1,40 @@
+# Implémentation REINFORCE — R1
+
+## Contrat et responsabilités
+
+Cette implémentation suit docs/INTERFACES.md : observation RGB uint8, 224×224×3, six actions discrètes dans l'ordre haut, bas, gauche, droite, réduction, STOP. Elle n'implémente pas l'environnement ni le CNN : elle consomme l'API Gymnasium reset()/step() et la récompense fournie par l'environnement commun. Aucun label n'est passé à l'agent.
+
+## Modules
+
+- src/agents/reinforce.py : politique CNN catégorielle, sélection d'action, retours actualisés, mise à jour REINFORCE, sauvegarde/chargement.
+- src/training/reinforce.py : collecte d'épisodes et entraînement par lots on-policy.
+- tests/test_reinforce.py : tests du calcul des retours, de l'action, de la mise à jour et de la sauvegarde.
+
+La politique échantillonne une action pendant l'entraînement. Pour l'évaluation, appeler agent.act(observation, deterministic=True).
+
+## Utilisation
+
+    from src.agents import ReinforceAgent, ReinforceConfig
+    from src.training import train_reinforce
+
+    agent = ReinforceAgent(ReinforceConfig(
+        learning_rate=1e-4, gamma=0.99, device="cuda"
+    ))
+    logs = train_reinforce(env, agent, episodes=1000, batch_size=8, seed=42)
+    agent.save("checkpoints/reinforce.pt")
+
+L'objet env doit respecter le contrat Gymnasium commun. Le classificateur doit être chargé et figé par l'environnement ; le reward peut dépendre de la vraie classe uniquement sur les épisodes d'entraînement, jamais pour guider l'agent en validation/test.
+
+## Tests
+
+    python -m pip install -r requirements.txt
+    python -m pytest tests/test_reinforce.py -q
+
+Ces tests utilisent des observations synthétiques ; ils valident le code de l'agent mais ne constituent pas une expérience scientifique et ne démontrent aucun gain de classification. Les résultats Intel Image Classification nécessitent le dataset, le checkpoint CNN commun et l'environnement intégré.
+
+## Limites d'intégration
+
+- Le module suppose des observations RGB et un espace d'action Discrete(6), conformément au contrat commun.
+- Le comportement des actions aux bords, le pas de déplacement, la fenêtre initiale et la taille minimale relèvent de l'environnement.
+- Le calcul de récompense relève de l'environnement et doit appliquer la règle anti-fuite de labels.
+- Les hyperparamètres sont des valeurs initiales, à sélectionner sur validation seulement.

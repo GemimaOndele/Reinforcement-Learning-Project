@@ -131,3 +131,30 @@ def test_evaluate_reinforce_is_deterministic_and_does_not_update():
     assert agent.deterministic_calls == [True, True, True, True]
     assert agent.update_batch_sizes == []
     assert env.reset_seeds == [50, 51]
+
+
+def test_collect_episode_respects_gymnasium_truncated():
+    from src.training.reinforce import collect_episode
+
+    class TruncatedEnv(_FakeGymnasiumEnv):
+        def step(self, action):
+            observation, reward, _terminated, _truncated, info = super().step(action)
+            return observation, reward, False, self.steps >= 2, info
+
+    env = TruncatedEnv(episode_length=10)
+    trajectory, total_reward = collect_episode(env, _FakeAgent(), seed=77)
+
+    assert len(trajectory.actions) == 2
+    assert total_reward == 2.0
+
+
+def test_update_accepts_trajectories_of_different_lengths():
+    torch.manual_seed(3)
+    agent = ReinforceAgent(ReinforceConfig(normalize_advantages=False))
+    obs = np.zeros((224, 224, 3), dtype=np.uint8)
+    trajectories = [
+        Trajectory([obs, obs.copy()], [0, 1], [1.0, 0.5]),
+        Trajectory([obs.copy()], [2], [0.25]),
+    ]
+    loss = agent.update(trajectories)
+    assert np.isfinite(loss)

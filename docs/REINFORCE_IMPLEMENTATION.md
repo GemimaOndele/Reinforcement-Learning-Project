@@ -7,8 +7,10 @@ Cette implémentation suit docs/INTERFACES.md : observation RGB uint8, 224×224�
 ## Modules
 
 - src/agents/reinforce.py : politique CNN catégorielle, sélection d'action, retours actualisés, mise à jour REINFORCE, sauvegarde/chargement.
-- src/training/reinforce.py : collecte d'épisodes, entraînement par lots on-policy et évaluation déterministe sans mise à jour.
-- tests/test_reinforce.py : tests du calcul des retours, de l'action, de la mise à jour, de la sauvegarde, de la collecte Gymnasium et des lots d'entraînement.
+- src/training/reinforce.py : collecte d'épisodes, entraînement par lots on-policy avec callback de validation, et évaluation déterministe sans mise à jour.
+- scripts/train_reinforce.py : runner reproductible avec validation périodique, CSV et sauvegarde du meilleur checkpoint.
+- scripts/plot_reinforce.py : courbes d'entraînement et de validation à partir des métriques CSV.
+- tests/test_reinforce.py : 14 tests couvrant les retours, actions, mise à jour, sauvegarde, collecte Gymnasium, lots, évaluation déterministe, longueurs variables, callback et moyenne glissante.
 
 La politique échantillonne une action pendant l'entraînement. Pour une évaluation reproductible sans mise à jour des poids, utiliser `evaluate_reinforce(env, agent, episodes=..., seed=...)` depuis `src.training` ; la fonction utilise `deterministic=True` et renvoie des journaux `EpisodeLog`.
 
@@ -45,8 +47,13 @@ Les tests d'intégration utilisent un environnement Gymnasium factice et des obs
 - La boucle d'entraînement utilise l'API Gymnasium standard `reset(seed=...)` et `step(action)`, et distingue `terminated` de `truncated`.
 - Les tests vérifient maintenant la collecte d'un épisode, la reproductibilité des seeds transmises à `reset` et la mise à jour du dernier lot même s'il est incomplet.
 - L'intégration avec l'environnement de production reste en attente : la branche `dev` consultée ne contient pas encore de module `src/environment`. Aucun fichier appartenant à l'environnement d'Elias ou au CNN d'Aminata n'a été modifié.
-- La CI GitHub du commit initial de cette PR est passée. La CI du commit ajoutant ces tests doit encore terminer avant de considérer cette révision vérifiée.
+- La CI GitHub a validé les versions antérieures des tests. La CI du runner d'expériences et des derniers tests doit être vérifiée sur le dernier commit avant fusion.
 - Aucun entraînement sur Intel Image Classification ni aucune comparaison CNN seul / CNN + REINFORCE n'est revendiqué à ce stade : il faut d'abord disposer de l'environnement partagé, du CNN figé et des données accessibles.
 
 
 L'évaluation déterministe est une brique d'inférence de la politique ; les métriques de classification (accuracy, précision, rappel, F1 macro) doivent être calculées par le protocole d'évaluation commun à partir des prédictions du CNN et des labels réservés aux métriques, jamais transmis à l'agent.
+
+
+## Runner d'expériences R1
+
+Le runner `scripts/train_reinforce.py` accepte des factories Gymnasium d'entraînement et de validation. Après un nombre configurable de mises à jour, il exécute une validation déterministe sur des seeds fixes, journalise la moyenne et l'écart-type de récompense, et conserve le checkpoint dont la récompense moyenne de validation est la meilleure. Il sauvegarde également le checkpoint final et la configuration du run. Le script `scripts/plot_reinforce.py` produit les courbes train et validation à partir de ces journaux.

@@ -1,7 +1,7 @@
 """Boucle d'entraînement REINFORCE compatible avec l'API Gymnasium."""
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 import numpy as np
 from src.agents.reinforce import ReinforceAgent, Trajectory
 
@@ -37,6 +37,7 @@ def collect_episode(
 def train_reinforce(
     env: Any, agent: ReinforceAgent, episodes: int = 1000,
     batch_size: int = 8, seed: int = 42,
+    on_update: Callable[[int, float], None] | None = None,
 ) -> list[EpisodeLog]:
     """Entraîne on-policy par lots de trajectoires complètes."""
     if episodes <= 0 or batch_size <= 0:
@@ -57,6 +58,8 @@ def train_reinforce(
             loss = agent.update(pending)
             for log_index in pending_indices:
                 logs[log_index].policy_loss = loss
+            if on_update is not None:
+                on_update(episode_index + 1, loss)
             pending.clear()
             pending_indices.clear()
     return logs

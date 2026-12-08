@@ -220,3 +220,17 @@ def test_experiment_runner_writes_checkpoints_and_validation_csv(tmp_path, monke
     assert len(validation_rows) == 2
     assert [row["episode"] for row in validation_rows] == ["1", "2"]
     assert all(float(row["mean_stop_rate"]) == 1.0 for row in validation_rows)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"num_actions": 1},
+        {"learning_rate": 0.0},
+        {"gamma": -0.1},
+        {"hidden_dim": 0},
+    ],
+)
+def test_reinforce_config_rejects_invalid_hyperparameters(kwargs):
+    with pytest.raises(ValueError):
+        ReinforceConfig(**kwargs)

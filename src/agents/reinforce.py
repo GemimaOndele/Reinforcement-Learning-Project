@@ -1,0 +1,194 @@
+"""Implémentation REINFORCE pour l'environnement visuel Gymnasium.
+
+Contrat : observations RGB uint8 (H, W, 3), espace d'action Discrete(6).
+Le classificateur et le calcul de la récompense restent dans l'environnement partagé.
+L'agent ne reçoit jamais les labels : il optimise les récompenses de env.step().
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+import torch
+from torch import nn
+from torch.distributions import Categorical
+
+
+@dataclass(frozen=True)
+class ReinforceConfig:
+    num_actions: int = 6
+    learning_rate: float = 1e-4
+    gamma: float = 0.99
+    normalize_advantages: bool = True
+    hidden_dim: int = 256
+    device: str = "cpu"
+
+
+@dataclass
+class Trajectory:
+    observations: list[np.ndarray]
+    actions: list[int]
+    rewards: list[float]
+
+    def __post_init__(self) -> None:
+        if not (len(self.observations) == len(self.actions) == len(self.rewards)):
+            raise ValueError("Une trajectoire doit avoir autant d'états, actions et récompenses.")
+        if not self.actions:
+            raise ValueError("Une trajectoire vide ne peut pas être optimisée.")
+
+
+class PolicyNetwork(nn.Module):
+    """Politique catégorielle convolutionnelle pour une observation RGB."""
+
+    def __init__(self, num_actions: int, hidden_dim: int = 256) -> None:
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 32, kernel_size=8, stride=4), nn.ReLU(inplace=True),
+            nn.Conv2d(32, 64, kernel_size=4, stride=2), nn.ReLU(inplace=True),
+            nn.Conv2d(64, 64, kernel_size=3, stride=1), nn.ReLU(inplace=True),
+            nn.AdaptiveAvgPool2d((4, 4)), nn.Flatten(),
+        )
+        self.policy_head = nn.Sequential(
+            nn.Linear(64 * 4 * 4, hidden_dim), nn.ReLU(inplace=True),
+            nn.Linear(hidden_dim, num_actions),
+        )
+
+    def forward(self, observations: torch.Tensor) -> torch.Tensor:
+        return self.policy_head(self.features(observations))
+
+
+def _to_chw_float(observation: np.ndarray | torch.Tensor) -> torch.Tensor:
+    """Convertit HWC uint8 ou CHW en tenseur float CHW [0, 1]."""
+    tensor = torch.as_tensor(
+        observation if isinstance(observation, torch.Tensor) else np.asarray(observation)
+    )
+    if tensor.ndim != 3:
+        raise ValueError(f"Observation attendue en 3 dimensions, reçu {tuple(tensor.shape)}.")
+    if tensor.shape[-1] == 3:
+        tensor = tensor.permute(2, 0, 1)
+    elif tensor.shape[0] != 3:
+        raise ValueError("L'observation doit avoir 3 canaux RGB (HWC ou CHW).")
+    tensor = tensor.contiguous().to(dtype=torch.float32)
+    if tensor.numel() and tensor.max().item() > 1.0:
+        tensor = tensor / 255.0
+    return tensor
+
+
+def discounted_returns(rewards: Sequence[float], gamma: float) -> torch.Tensor:
+    """Calcule G_t = r_(t+1) + gamma * G_(t+1)."""
+    if not 0.0 <= gamma <= 1.0:
+        raise ValueError("gamma doit être compris entre 0 et 1.")
+    result = torch.zeros(len(rewards), dtype=torch.float32)
+    running_return = 0.0
+    for index in reversed(range(len(rewards))):
+        running_return = float(rewards[index]) + gamma * running_return
+        result[index] = running_return
+    return result
+
+
+class ReinforceAgent:
+    """Agent REINFORCE on-policy avec baseline batch facultative."""
+
+    def __init__(self, config: ReinforceConfig | None = None) -> None:
+        self.config = config or ReinforceConfig()
+        self.device = torch.device(self.config.device)
+        self.policy = PolicyNetwork(
+            self.config.num_actions, self.config.hidden_dim
+        ).to(self.device)
+        self.optimizer = torch.optim.Adam(
+            self.policy.parameters(), lr=self.config.learning_rate
+        )
+
+    def action_distribution(self, observation: np.ndarray | torch.Tensor) -> Categorical:
+        state = _to_chw_float(observation).unsqueeze(0).to(self.device)
+        return Categorical(logits=self.policy(state))
+
+    @torch.no_grad()
+    def act(self, observation: np.ndarray | torch.Tensor, deterministic: bool = False) -> int:
+        """Échantillonne pendant le train ; argmax pour l'évaluation."""
+        distribution = self.action_distribution(observation)
+        if deterministic:
+            return int(distribution.logits.argmax(dim=-1).item())
+        return int(distribution.sample().item())
+
+    def update(self, trajectories: Sequence[Trajectory]) -> float:
+        """Mise à jour Monte-Carlo sur des trajectoires complètes on-policy."""
+        if not trajectories:
+            raise ValueError("Au moins une trajectoire est nécessaire.")
+
+        returns_batch = [
+            discounted_returns(item.rewards, self.config.gamma)
+            for item in trajectories
+        ]
+
+        # Baseline temporelle : moyenne des autres épisodes au même pas.
+        advantages = []
+        for episode_index, returns in enumerate(returns_batch):
+            baseline_values = []
+            for timestep in range(len(returns)):
+                peers = [
+                    other[timestep]
+                    for other_index, other in enumerate(returns_batch)
+                    if other_index != episode_index and len(other) > timestep
+                ]
+                baseline_values.append(
+                    torch.stack(peers).mean() if peers else torch.tensor(0.0)
+                )
+            advantages.append(returns - torch.stack(baseline_values))
+
+        flat_advantages = torch.cat(advantages)
+        if self.config.normalize_advantages and flat_advantages.numel() > 1:
+            std = flat_advantages.std(unbiased=False)
+            if std > 1e-8:
+                flat_advantages = (flat_advantages - flat_advantages.mean()) / (std + 1e-8)
+
+        log_probabilities = []
+        for trajectory in trajectories:
+            states = torch.stack([_to_chw_float(obs) for obs in trajectory.observations]).to(self.device)
+            actions = torch.as_tensor(trajectory.actions, dtype=torch.long, device=self.device)
+            log_probabilities.append(Categorical(logits=self.policy(states)).log_prob(actions))
+
+        if self.config.normalize_advantages and flat_advantages.numel() > 1:
+            offset = 0
+            terms = []
+            normalized = flat_advantages.to(self.device).detach()
+            for log_probs in log_probabilities:
+                count = log_probs.numel()
+                terms.append(-(log_probs * normalized[offset:offset + count]).mean())
+                offset += count
+            loss = torch.stack(terms).mean()
+        else:
+            terms = [
+                -(log_probs * advantage.to(self.device).detach()).mean()
+                for log_probs, advantage in zip(log_probabilities, advantages)
+            ]
+            loss = torch.stack(terms).mean()
+
+        self.optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        nn.utils.clip_grad_norm_(self.policy.parameters(), max_norm=1.0)
+        self.optimizer.step()
+        return float(loss.detach().cpu().item())
+
+    def save(self, path: str | Path) -> None:
+        destination = Path(path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        torch.save({
+            "config": asdict(self.config),
+            "policy_state_dict": self.policy.state_dict(),
+            "optimizer_state_dict": self.optimizer.state_dict(),
+        }, destination)
+
+    @classmethod
+    def load(cls, path: str | Path, device: str | None = None) -> "ReinforceAgent":
+        checkpoint = torch.load(path, map_location=device or "cpu", weights_only=False)
+        config_values = dict(checkpoint["config"])
+        if device is not None:
+            config_values["device"] = device
+        agent = cls(ReinforceConfig(**config_values))
+        agent.policy.load_state_dict(checkpoint["policy_state_dict"])
+        if "optimizer_state_dict" in checkpoint:
+            agent.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        return agent

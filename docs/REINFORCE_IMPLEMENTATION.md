@@ -10,7 +10,7 @@ Cette implémentation suit docs/INTERFACES.md : observation RGB uint8, 224×224�
 - src/training/reinforce.py : collecte d'épisodes, entraînement par lots on-policy avec callback de validation, et évaluation déterministe sans mise à jour.
 - scripts/train_reinforce.py : runner reproductible avec validation périodique, CSV et sauvegarde du meilleur checkpoint.
 - scripts/plot_reinforce.py : courbes d'entraînement, récompense de validation et taux d'action STOP à partir des métriques CSV.
-- tests/test_reinforce.py : 16 tests (19 cas avec paramétrage) couvrant les retours, actions, mise à jour, sauvegarde, collecte Gymnasium, lots, évaluation déterministe, longueurs variables, callback et moyenne glissante.
+- tests/test_reinforce.py : 16 fonctions de test (19 cas avec paramétrage) couvrant les retours, les hyperparamètres, les actions, la mise à jour, la sauvegarde, la collecte Gymnasium (terminated/truncated), les lots, l'évaluation déterministe, les longueurs variables, le callback, le runner complet et les moyennes glissantes.
 
 La politique échantillonne une action pendant l'entraînement. Pour une évaluation reproductible sans mise à jour des poids, utiliser `evaluate_reinforce(env, agent, episodes=..., seed=...)` depuis `src.training` ; la fonction utilise `deterministic=True` et renvoie des journaux `EpisodeLog`.
 
@@ -56,4 +56,4 @@ L'évaluation déterministe est une brique d'inférence de la politique ; les m�
 
 ## Runner d'expériences R1
 
-Le runner `scripts/train_reinforce.py` accepte des factories Gymnasium d'entraînement et de validation. Après un nombre configurable de mises à jour, il exécute une validation déterministe sur des seeds fixes, journalise la moyenne et l'écart-type de récompense, et conserve le checkpoint dont la récompense moyenne de validation est la meilleure. Il sauvegarde également le checkpoint final et la configuration du run. Le script `scripts/plot_reinforce.py` produit les courbes train et validation à partir de ces journaux.
+Le runner `scripts/train_reinforce.py` accepte des factories Gymnasium d'entraînement et de validation. Après un nombre configurable de mises à jour, il exécute une validation déterministe sur des seeds fixes, journalise la moyenne et l'écart-type de récompense, la longueur moyenne et le taux d'action STOP, et conserve le checkpoint dont la récompense moyenne de validation est la meilleure. Il sauvegarde également le checkpoint final et la configuration du run. Le script `scripts/plot_reinforce.py` produit les courbes train, validation et taux STOP à partir de ces journaux.

@@ -7,10 +7,10 @@ Cette implémentation suit docs/INTERFACES.md : observation RGB uint8, 224×224�
 ## Modules
 
 - src/agents/reinforce.py : politique CNN catégorielle, sélection d'action, retours actualisés, mise à jour REINFORCE, sauvegarde/chargement.
-- src/training/reinforce.py : collecte d'épisodes et entraînement par lots on-policy.
+- src/training/reinforce.py : collecte d'épisodes, entraînement par lots on-policy et évaluation déterministe sans mise à jour.
 - tests/test_reinforce.py : tests du calcul des retours, de l'action, de la mise à jour, de la sauvegarde, de la collecte Gymnasium et des lots d'entraînement.
 
-La politique échantillonne une action pendant l'entraînement. Pour l'évaluation, appeler agent.act(observation, deterministic=True).
+La politique échantillonne une action pendant l'entraînement. Pour une évaluation reproductible sans mise à jour des poids, utiliser `evaluate_reinforce(env, agent, episodes=..., seed=...)` depuis `src.training` ; la fonction utilise `deterministic=True` et renvoie des journaux `EpisodeLog`.
 
 ## Utilisation
 
@@ -47,3 +47,6 @@ Les tests d'intégration utilisent un environnement Gymnasium factice et des obs
 - L'intégration avec l'environnement de production reste en attente : la branche `dev` consultée ne contient pas encore de module `src/environment`. Aucun fichier appartenant à l'environnement d'Elias ou au CNN d'Aminata n'a été modifié.
 - La CI GitHub du commit initial de cette PR est passée. La CI du commit ajoutant ces tests doit encore terminer avant de considérer cette révision vérifiée.
 - Aucun entraînement sur Intel Image Classification ni aucune comparaison CNN seul / CNN + REINFORCE n'est revendiqué à ce stade : il faut d'abord disposer de l'environnement partagé, du CNN figé et des données accessibles.
+
+
+L'évaluation déterministe est une brique d'inférence de la politique ; les métriques de classification (accuracy, précision, rappel, F1 macro) doivent être calculées par le protocole d'évaluation commun à partir des prédictions du CNN et des labels réservés aux métriques, jamais transmis à l'agent.

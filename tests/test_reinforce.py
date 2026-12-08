@@ -171,3 +171,15 @@ def test_moving_average_rejects_non_positive_window():
 
     with pytest.raises(ValueError):
         moving_average([1.0], 0)
+
+
+def test_train_reinforce_calls_update_callback_for_partial_batch():
+    from src.training.reinforce import train_reinforce
+
+    updates = []
+    train_reinforce(
+        _FakeGymnasiumEnv(episode_length=1), _FakeAgent(),
+        episodes=3, batch_size=2, seed=5,
+        on_update=lambda episode, loss: updates.append((episode, loss)),
+    )
+    assert updates == [(2, 0.25), (3, 0.25)]

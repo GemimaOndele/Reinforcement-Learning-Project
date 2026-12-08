@@ -60,6 +60,18 @@ def main() -> None:
     fig.savefig(args.run_dir / "eval_reward.png", dpi=160)
     plt.close(fig)
 
+    fig, ax = plt.subplots()
+    ax.plot(eval_episodes, read_column(eval_csv, "mean_stop_rate"), marker="o",
+            label="Taux moyen de STOP")
+    ax.set_xlabel("Épisode d'entraînement au checkpoint")
+    ax.set_ylabel("Proportion d'actions STOP")
+    ax.set_ylim(0.0, 1.0)
+    ax.set_title("Comportement d'arrêt de la politique")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(args.run_dir / "eval_stop_rate.png", dpi=160)
+    plt.close(fig)
+
 
 if __name__ == "__main__":
     main()

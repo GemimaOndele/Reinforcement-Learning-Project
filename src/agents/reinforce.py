@@ -150,21 +150,13 @@ class ReinforceAgent:
             actions = torch.as_tensor(trajectory.actions, dtype=torch.long, device=self.device)
             log_probabilities.append(Categorical(logits=self.policy(states)).log_prob(actions))
 
-        if self.config.normalize_advantages and flat_advantages.numel() > 1:
-            offset = 0
-            terms = []
-            normalized = flat_advantages.to(self.device).detach()
-            for log_probs in log_probabilities:
-                count = log_probs.numel()
-                terms.append(-(log_probs * normalized[offset:offset + count]).mean())
-                offset += count
-            loss = torch.stack(terms).mean()
-        else:
-            terms = [
-                -(log_probs * advantage.to(self.device).detach()).mean()
-                for log_probs, advantage in zip(log_probabilities, advantages)
-            ]
-            loss = torch.stack(terms).mean()
+        # Une moyenne sur toutes les transitions évite de donner le même poids
+        # à chaque épisode lorsque leurs longueurs sont différentes.
+        flat_log_probabilities = torch.cat(log_probabilities)
+        loss = -(
+            flat_log_probabilities
+            * flat_advantages.to(self.device).detach()
+        ).mean()
 
         self.optimizer.zero_grad(set_to_none=True)
         loss.backward()

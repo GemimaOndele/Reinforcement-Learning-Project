@@ -12,6 +12,8 @@ class EpisodeLog:
     reward: float
     length: int
     policy_loss: float | None
+    stop_count: int = 0
+    stop_rate: float = 0.0
 
 
 def collect_episode(
@@ -51,6 +53,8 @@ def train_reinforce(
         logs.append(EpisodeLog(
             episode=episode_index + 1, reward=total_reward,
             length=len(trajectory.actions), policy_loss=None,
+            stop_count=trajectory.actions.count(5),
+            stop_rate=trajectory.actions.count(5) / len(trajectory.actions),
         ))
         pending.append(trajectory)
         pending_indices.append(len(logs) - 1)
@@ -82,5 +86,7 @@ def evaluate_reinforce(
             reward=total_reward,
             length=len(_trajectory.actions),
             policy_loss=None,
+            stop_count=len(_trajectory.actions) - sum(action != 5 for action in _trajectory.actions),
+            stop_rate=_trajectory.actions.count(5) / len(_trajectory.actions),
         ))
     return logs

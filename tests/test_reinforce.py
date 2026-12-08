@@ -158,3 +158,16 @@ def test_update_accepts_trajectories_of_different_lengths():
     ]
     loss = agent.update(trajectories)
     assert np.isfinite(loss)
+
+
+def test_moving_average_for_convergence_plot():
+    from scripts.plot_reinforce import moving_average
+
+    assert moving_average([1.0, 3.0, 5.0], 2) == [1.0, 2.0, 4.0]
+
+
+def test_moving_average_rejects_non_positive_window():
+    from scripts.plot_reinforce import moving_average
+
+    with pytest.raises(ValueError):
+        moving_average([1.0], 0)

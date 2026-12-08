@@ -1,0 +1,62 @@
+"""Génère les courbes de convergence à partir des CSV de train/eval R1."""
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+
+
+def read_column(path: Path, column: str) -> list[float]:
+    with path.open(newline="", encoding="utf-8") as stream:
+        return [float(row[column]) for row in csv.DictReader(stream) if row[column] != ""]
+
+
+def moving_average(values: list[float], window: int) -> list[float]:
+    if window <= 0:
+        raise ValueError("window doit être strictement positif")
+    return [
+        sum(values[max(0, i - window + 1):i + 1]) / len(values[max(0, i - window + 1):i + 1])
+        for i in range(len(values))
+    ]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Courbes de convergence REINFORCE")
+    parser.add_argument("--run-dir", type=Path, required=True)
+    parser.add_argument("--window", type=int, default=20)
+    args = parser.parse_args()
+
+    train_csv = args.run_dir / "train_metrics.csv"
+    eval_csv = args.run_dir / "eval_metrics.csv"
+    train_rewards = read_column(train_csv, "reward")
+    eval_rewards = read_column(eval_csv, "reward")
+    if not train_rewards or not eval_rewards:
+        raise ValueError("Les fichiers de métriques doivent contenir des épisodes")
+
+    fig, ax = plt.subplots()
+    ax.plot(range(1, len(train_rewards) + 1), train_rewards, alpha=0.2, label="Récompense train")
+    ax.plot(range(1, len(train_rewards) + 1), moving_average(train_rewards, args.window),
+            label=f"Moyenne glissante train ({args.window})")
+    ax.set_xlabel("Épisode d'entraînement")
+    ax.set_ylabel("Récompense cumulée")
+    ax.set_title("Convergence REINFORCE — entraînement")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(args.run_dir / "train_convergence.png", dpi=160)
+    plt.close(fig)
+
+    fig, ax = plt.subplots()
+    ax.plot(range(1, len(eval_rewards) + 1), eval_rewards, marker="o", label="Récompense validation")
+    ax.set_xlabel("Épisode d'évaluation")
+    ax.set_ylabel("Récompense cumulée")
+    ax.set_title("Évaluation déterministe REINFORCE")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(args.run_dir / "eval_reward.png", dpi=160)
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()

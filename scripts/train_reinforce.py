@@ -15,9 +15,15 @@ import argparse
 import csv
 import importlib
 import json
+import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
+
+# Autorise l'exécution directe depuis la racine du dépôt sans installation du package.
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from src.agents.reinforce import ReinforceAgent, ReinforceConfig
 from src.training.reinforce import evaluate_reinforce, train_reinforce

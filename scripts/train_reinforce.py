@@ -15,6 +15,7 @@ import argparse
 import csv
 import importlib
 import json
+import statistics
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -60,6 +61,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--eval-env-kwargs", default="{}")
     parser.add_argument("--episodes", type=int, default=1000)
     parser.add_argument("--eval-episodes", type=int, default=100)
+    parser.add_argument("--eval-every-updates", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
@@ -71,7 +73,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if args.episodes <= 0 or args.eval_episodes <= 0 or args.batch_size <= 0:
+    if args.episodes <= 0 or args.eval_episodes <= 0 or args.batch_size <= 0 or args.eval_every_updates <= 0:
         raise ValueError("episodes, eval-episodes et batch-size doivent être > 0")
     train_kwargs = json.loads(args.train_env_kwargs)
     eval_kwargs = json.loads(args.eval_env_kwargs)
@@ -87,23 +89,50 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     try:
+        validation_history: list[dict[str, float | int]] = []
+        best_validation_reward = float("-inf")
+
+        def validate_after_update(episode: int, _loss: float) -> None:
+            nonlocal best_validation_reward
+            update_number = (episode + args.batch_size - 1) // args.batch_size
+            if update_number % args.eval_every_updates != 0 and episode != args.episodes:
+                return
+            eval_logs = evaluate_reinforce(
+                eval_env, agent, episodes=args.eval_episodes,
+                seed=args.seed + 1_000_000,
+            )
+            rewards = [log.reward for log in eval_logs]
+            mean_reward = statistics.fmean(rewards)
+            validation_history.append({
+                "episode": episode,
+                "mean_reward": mean_reward,
+                "std_reward": statistics.pstdev(rewards),
+                "mean_length": statistics.fmean(log.length for log in eval_logs),
+            })
+            if mean_reward > best_validation_reward:
+                best_validation_reward = mean_reward
+                agent.save(args.output_dir / "best_reinforce_checkpoint.pt")
+
         train_logs = train_reinforce(
             train_env, agent, episodes=args.episodes,
             batch_size=args.batch_size, seed=args.seed,
-        )
-        eval_logs = evaluate_reinforce(
-            eval_env, agent, episodes=args.eval_episodes,
-            seed=args.seed + 1_000_000,
+            on_update=validate_after_update,
         )
         agent.save(args.output_dir / "reinforce_checkpoint.pt")
         write_metrics(args.output_dir / "train_metrics.csv", train_logs)
-        write_metrics(args.output_dir / "eval_metrics.csv", eval_logs)
+        with (args.output_dir / "eval_metrics.csv").open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(
+                stream, fieldnames=["episode", "mean_reward", "std_reward", "mean_length"]
+            )
+            writer.writeheader()
+            writer.writerows(validation_history)
         metadata = {
             "agent": "REINFORCE",
             "seed": args.seed,
             "config": asdict(config),
             "episodes": args.episodes,
             "eval_episodes": args.eval_episodes,
+            "eval_every_updates": args.eval_every_updates,
             "batch_size": args.batch_size,
             "train_env_factory": args.train_env_factory,
             "eval_env_factory": args.eval_env_factory,

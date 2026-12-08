@@ -107,6 +107,7 @@ def test_train_reinforce_updates_full_and_final_partial_batches():
     assert agent.update_batch_sizes == [2, 1]
     assert [log.episode for log in logs] == [1, 2, 3]
     assert [log.policy_loss for log in logs] == [0.25, 0.25, 0.25]
+    assert all(log.stop_count == 1 and log.stop_rate == 1.0 for log in logs)
     assert env.reset_seeds == [10, 11, 12]
 
 
@@ -128,6 +129,7 @@ def test_evaluate_reinforce_is_deterministic_and_does_not_update():
     assert [log.reward for log in logs] == [2.0, 2.0]
     assert [log.length for log in logs] == [2, 2]
     assert all(log.policy_loss is None for log in logs)
+    assert all(log.stop_count == 2 and log.stop_rate == 1.0 for log in logs)
     assert agent.deterministic_calls == [True, True, True, True]
     assert agent.update_batch_sizes == []
     assert env.reset_seeds == [50, 51]
@@ -217,3 +219,4 @@ def test_experiment_runner_writes_checkpoints_and_validation_csv(tmp_path, monke
         validation_rows = list(csv.DictReader(stream))
     assert len(validation_rows) == 2
     assert [row["episode"] for row in validation_rows] == ["1", "2"]
+    assert all(float(row["mean_stop_rate"]) == 1.0 for row in validation_rows)

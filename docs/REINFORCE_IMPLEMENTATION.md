@@ -8,7 +8,7 @@ Cette implémentation suit docs/INTERFACES.md : observation RGB uint8, 224×224�
 
 - src/agents/reinforce.py : politique CNN catégorielle, sélection d'action, retours actualisés, mise à jour REINFORCE, sauvegarde/chargement.
 - src/training/reinforce.py : collecte d'épisodes et entraînement par lots on-policy.
-- tests/test_reinforce.py : tests du calcul des retours, de l'action, de la mise à jour et de la sauvegarde.
+- tests/test_reinforce.py : tests du calcul des retours, de l'action, de la mise à jour, de la sauvegarde, de la collecte Gymnasium et des lots d'entraînement.
 
 La politique échantillonne une action pendant l'entraînement. Pour l'évaluation, appeler agent.act(observation, deterministic=True).
 
@@ -30,7 +30,7 @@ L'objet env doit respecter le contrat Gymnasium commun. Le classificateur doit �
     python -m pip install -r requirements.txt
     python -m pytest tests/test_reinforce.py -q
 
-Ces tests utilisent des observations synthétiques ; ils valident le code de l'agent mais ne constituent pas une expérience scientifique et ne démontrent aucun gain de classification. Les résultats Intel Image Classification nécessitent le dataset, le checkpoint CNN commun et l'environnement intégré.
+Les tests d'intégration utilisent un environnement Gymnasium factice et des observations synthétiques ; ils vérifient le protocole reset/step, les épisodes terminés et les lots complets/partiels. Ils valident le code de l'agent mais ne constituent pas une expérience scientifique et ne démontrent aucun gain de classification. Les résultats Intel Image Classification nécessitent le dataset, le checkpoint CNN commun et l'environnement intégré.
 
 ## Limites d'intégration
 
@@ -38,3 +38,12 @@ Ces tests utilisent des observations synthétiques ; ils valident le code de l'a
 - Le comportement des actions aux bords, le pas de déplacement, la fenêtre initiale et la taille minimale relèvent de l'environnement.
 - Le calcul de récompense relève de l'environnement et doit appliquer la règle anti-fuite de labels.
 - Les hyperparamètres sont des valeurs initiales, à sélectionner sur validation seulement.
+
+
+## État de l'intégration au 8 décembre 2026
+
+- La boucle d'entraînement utilise l'API Gymnasium standard `reset(seed=...)` et `step(action)`, et distingue `terminated` de `truncated`.
+- Les tests vérifient maintenant la collecte d'un épisode, la reproductibilité des seeds transmises à `reset` et la mise à jour du dernier lot même s'il est incomplet.
+- L'intégration avec l'environnement de production reste en attente : la branche `dev` consultée ne contient pas encore de module `src/environment`. Aucun fichier appartenant à l'environnement d'Elias ou au CNN d'Aminata n'a été modifié.
+- La CI GitHub du commit initial de cette PR est passée. La CI du commit ajoutant ces tests doit encore terminer avant de considérer cette révision vérifiée.
+- Aucun entraînement sur Intel Image Classification ni aucune comparaison CNN seul / CNN + REINFORCE n'est revendiqué à ce stade : il faut d'abord disposer de l'environnement partagé, du CNN figé et des données accessibles.

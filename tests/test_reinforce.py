@@ -183,3 +183,37 @@ def test_train_reinforce_calls_update_callback_for_partial_batch():
         on_update=lambda episode, loss: updates.append((episode, loss)),
     )
     assert updates == [(2, 0.25), (3, 0.25)]
+
+
+def create_runner_test_env():
+    """Factory importable par le runner pour son test smoke de bout en bout."""
+    return _FakeGymnasiumEnv(episode_length=1)
+
+
+def test_experiment_runner_writes_checkpoints_and_validation_csv(tmp_path, monkeypatch):
+    import csv
+    import sys
+    from scripts.train_reinforce import main
+
+    output_dir = tmp_path / "reinforce-smoke"
+    monkeypatch.setattr(sys, "argv", [
+        "train_reinforce.py",
+        "--train-env-factory", "test_reinforce:create_runner_test_env",
+        "--eval-env-factory", "test_reinforce:create_runner_test_env",
+        "--episodes", "2",
+        "--eval-episodes", "1",
+        "--eval-every-updates", "1",
+        "--batch-size", "1",
+        "--output-dir", str(output_dir),
+    ])
+    main()
+
+    assert (output_dir / "reinforce_checkpoint.pt").exists()
+    assert (output_dir / "best_reinforce_checkpoint.pt").exists()
+    assert (output_dir / "run_config.json").exists()
+    with (output_dir / "train_metrics.csv").open(newline="", encoding="utf-8") as stream:
+        assert len(list(csv.DictReader(stream))) == 2
+    with (output_dir / "eval_metrics.csv").open(newline="", encoding="utf-8") as stream:
+        validation_rows = list(csv.DictReader(stream))
+    assert len(validation_rows) == 2
+    assert [row["episode"] for row in validation_rows] == ["1", "2"]

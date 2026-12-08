@@ -42,3 +42,74 @@ def test_save_and_load_round_trip(tmp_path):
     restored = ReinforceAgent.load(path)
     obs = np.zeros((224, 224, 3), dtype=np.uint8)
     assert restored.act(obs, deterministic=True) == agent.act(obs, deterministic=True)
+
+
+class _FakeGymnasiumEnv:
+    """Petit environnement déterministe pour tester le contrat reset/step."""
+
+    def __init__(self, episode_length=2):
+        self.episode_length = episode_length
+        self.steps = 0
+        self.reset_seeds = []
+
+    def reset(self, *, seed=None):
+        self.steps = 0
+        self.reset_seeds.append(seed)
+        return np.zeros((224, 224, 3), dtype=np.uint8), {}
+
+    def step(self, action):
+        assert 0 <= action < 6
+        self.steps += 1
+        observation = np.full((224, 224, 3), self.steps, dtype=np.uint8)
+        terminated = self.steps >= self.episode_length
+        truncated = False
+        return observation, 1.0, terminated, truncated, {}
+
+
+class _FakeAgent:
+    """Double de test : expose l'API minimale attendue par la boucle."""
+
+    def __init__(self):
+        self.update_batch_sizes = []
+
+    def act(self, observation, deterministic=False):
+        assert observation.shape == (224, 224, 3)
+        return 5
+
+    def update(self, trajectories):
+        self.update_batch_sizes.append(len(trajectories))
+        return 0.25
+
+
+def test_collect_episode_respects_gymnasium_terminated():
+    from src.training.reinforce import collect_episode
+
+    env = _FakeGymnasiumEnv(episode_length=3)
+    trajectory, total_reward = collect_episode(env, _FakeAgent(), seed=123)
+
+    assert len(trajectory.actions) == 3
+    assert trajectory.actions == [5, 5, 5]
+    assert trajectory.rewards == [1.0, 1.0, 1.0]
+    assert total_reward == 3.0
+    assert env.reset_seeds == [123]
+
+
+def test_train_reinforce_updates_full_and_final_partial_batches():
+    from src.training.reinforce import train_reinforce
+
+    env = _FakeGymnasiumEnv(episode_length=1)
+    agent = _FakeAgent()
+    logs = train_reinforce(env, agent, episodes=3, batch_size=2, seed=10)
+
+    assert len(logs) == 3
+    assert agent.update_batch_sizes == [2, 1]
+    assert [log.episode for log in logs] == [1, 2, 3]
+    assert [log.policy_loss for log in logs] == [0.25, 0.25, 0.25]
+    assert env.reset_seeds == [10, 11, 12]
+
+
+def test_train_reinforce_rejects_non_positive_episode_count():
+    from src.training.reinforce import train_reinforce
+
+    with pytest.raises(ValueError):
+        train_reinforce(_FakeGymnasiumEnv(), _FakeAgent(), episodes=0)

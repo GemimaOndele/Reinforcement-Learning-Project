@@ -31,7 +31,8 @@ def main() -> None:
     train_csv = args.run_dir / "train_metrics.csv"
     eval_csv = args.run_dir / "eval_metrics.csv"
     train_rewards = read_column(train_csv, "reward")
-    eval_rewards = read_column(eval_csv, "reward")
+    eval_rewards = read_column(eval_csv, "mean_reward")
+    eval_episodes = [int(value) for value in read_column(eval_csv, "episode")]
     if not train_rewards or not eval_rewards:
         raise ValueError("Les fichiers de métriques doivent contenir des épisodes")
 
@@ -48,10 +49,12 @@ def main() -> None:
     plt.close(fig)
 
     fig, ax = plt.subplots()
-    ax.plot(range(1, len(eval_rewards) + 1), eval_rewards, marker="o", label="Récompense validation")
-    ax.set_xlabel("Épisode d'évaluation")
+    ax.errorbar(eval_episodes, eval_rewards,
+                yerr=read_column(eval_csv, "std_reward"), marker="o",
+                label="Récompense moyenne validation ± écart-type")
+    ax.set_xlabel("Épisode d'entraînement au checkpoint")
     ax.set_ylabel("Récompense cumulée")
-    ax.set_title("Évaluation déterministe REINFORCE")
+    ax.set_title("Convergence de la récompense en validation")
     ax.legend()
     fig.tight_layout()
     fig.savefig(args.run_dir / "eval_reward.png", dpi=160)

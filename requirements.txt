@@ -1,0 +1,13 @@
+# Dépendances initiales proposées ; figer les versions après recette.
+torch
+torchvision
+gymnasium
+numpy
+pillow
+opencv-python-headless
+scikit-learn
+pandas
+matplotlib
+streamlit
+pyyaml
+pytest

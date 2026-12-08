@@ -1,4 +1,4 @@
-# SceneFocus AI — Proposition de cadrage à valider en équipe
+# SceneFocus AI — Cadrage validé par Gémima — confirmation collective et périmètre pédagogique à vérifier
 ECE MSc2 IA — Sujet 2 REINFORCE — Rendu 24/12/2026, sans soutenance.
 
 ## Cas métier

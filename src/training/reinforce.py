@@ -86,7 +86,7 @@ def evaluate_reinforce(
             reward=total_reward,
             length=len(_trajectory.actions),
             policy_loss=None,
-            stop_count=len(_trajectory.actions) - sum(action != 5 for action in _trajectory.actions),
+            stop_count=_trajectory.actions.count(5),
             stop_rate=_trajectory.actions.count(5) / len(_trajectory.actions),
         ))
     return logs

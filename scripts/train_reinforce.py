@@ -15,11 +15,15 @@ import argparse
 import csv
 import importlib
 import json
+import random
 import statistics
 import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
+
+import numpy as np
+import torch
 
 # Autorise l'exécution directe depuis la racine du dépôt sans installation du package.
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,6 +83,16 @@ def main() -> None:
     eval_kwargs = json.loads(args.eval_env_kwargs)
     if not isinstance(train_kwargs, dict) or not isinstance(eval_kwargs, dict):
         raise ValueError("Les arguments des factories doivent être des objets JSON")
+
+    # Fixe les sources usuelles d'aléa avant l'initialisation du réseau et l'échantillonnage.
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    if hasattr(torch.backends, "cudnn"):
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
     config = ReinforceConfig(
         learning_rate=args.learning_rate, gamma=args.gamma, device=args.device

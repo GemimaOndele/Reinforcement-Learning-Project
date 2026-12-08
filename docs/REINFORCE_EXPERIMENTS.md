@@ -28,8 +28,7 @@ python scripts/train_reinforce.py \
   --seed 42 --device cpu --output-dir results/reinforce/run_01
 ```
 
-Le runner sauvegarde le checkpoint, les métriques par épisode et la configuration
-du run. La validation est déterministe et ne met pas à jour la politique.
+Le runner valide périodiquement la politique après les mises à jour (par défaut tous les 10 lots), sur les mêmes seeds de validation pour rendre les checkpoints comparables. Il sauvegarde le checkpoint final, le meilleur checkpoint selon la récompense moyenne de validation, les métriques train, l'historique de validation (moyenne, écart-type, longueur moyenne) et la configuration du run. La validation est déterministe et ne met pas à jour la politique.
 
 ## Générer les courbes
 
@@ -37,7 +36,7 @@ du run. La validation est déterministe et ne met pas à jour la politique.
 python scripts/plot_reinforce.py --run-dir results/reinforce/run_01 --window 20
 ```
 
-Les courbes sont générées uniquement à partir des CSV d'un run réel. Le runner
+Les courbes de récompense d'entraînement et de validation sont générées uniquement à partir des CSV d'un run réel. La courbe de validation suit la récompense moyenne des checkpoints et son écart-type, pas les épisodes d'évaluation individuels. Le runner
 ne fabrique aucune métrique. Pour comparer le CNN seul et CNN + REINFORCE,
 utiliser exactement le même split, le même checkpoint CNN, le même prétraitement
 et le même ensemble de validation/test. Les métriques de classification doivent

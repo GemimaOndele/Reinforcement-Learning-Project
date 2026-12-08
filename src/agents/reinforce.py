@@ -25,6 +25,16 @@ class ReinforceConfig:
     hidden_dim: int = 256
     device: str = "cpu"
 
+    def __post_init__(self) -> None:
+        if self.num_actions <= 1:
+            raise ValueError("num_actions doit être supérieur à 1.")
+        if self.learning_rate <= 0:
+            raise ValueError("learning_rate doit être strictement positif.")
+        if not 0.0 <= self.gamma <= 1.0:
+            raise ValueError("gamma doit être compris entre 0 et 1.")
+        if self.hidden_dim <= 0:
+            raise ValueError("hidden_dim doit être strictement positif.")
+
 
 @dataclass
 class Trajectory:

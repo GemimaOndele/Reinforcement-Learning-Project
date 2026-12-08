@@ -71,9 +71,11 @@ class _FakeAgent:
 
     def __init__(self):
         self.update_batch_sizes = []
+        self.deterministic_calls = []
 
     def act(self, observation, deterministic=False):
         assert observation.shape == (224, 224, 3)
+        self.deterministic_calls.append(deterministic)
         return 5
 
     def update(self, trajectories):
@@ -113,3 +115,19 @@ def test_train_reinforce_rejects_non_positive_episode_count():
 
     with pytest.raises(ValueError):
         train_reinforce(_FakeGymnasiumEnv(), _FakeAgent(), episodes=0)
+
+
+def test_evaluate_reinforce_is_deterministic_and_does_not_update():
+    from src.training.reinforce import evaluate_reinforce
+
+    env = _FakeGymnasiumEnv(episode_length=2)
+    agent = _FakeAgent()
+    logs = evaluate_reinforce(env, agent, episodes=2, seed=50)
+
+    assert len(logs) == 2
+    assert [log.reward for log in logs] == [2.0, 2.0]
+    assert [log.length for log in logs] == [2, 2]
+    assert all(log.policy_loss is None for log in logs)
+    assert agent.deterministic_calls == [True, True, True, True]
+    assert agent.update_batch_sizes == []
+    assert env.reset_seeds == [50, 51]

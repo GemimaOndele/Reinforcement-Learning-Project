@@ -118,6 +118,8 @@ Ces commandes exigent les données Intel préparées, le checkpoint ResNet18 R2 
 `summarize_trajectory(info["trajectory"], stop_reason=info["stop_reason"])` retourne le nombre d'actions, les inférences classificateur (une au reset + une par action), la fréquence de chaque action et les scores. `summarize_episode_metrics([...])` agrège ensuite le nombre moyen d'actions/inférences, leur écart-type et les raisons d'arrêt. Ces fonctions sont indépendantes de l'agent et peuvent être appelées par le runner REINFORCE après chaque épisode.
 
 
+**Prérequis d'intégration :** cette commande est un outil d'évaluation de bout en bout, pas un modèle factice. Elle nécessite les fichiers R2 `src/models/classifier.py` et le checkpoint ResNet18, ainsi que l'agent et le checkpoint REINFORCE R1. Les PR R1 (#34) et R2 (#35) doivent donc être intégrées à la branche de travail (ou leurs fichiers présents dans un checkout d'intégration) avant l'exécution. La branche R3 conserve uniquement l'adaptateur et les scripts relevant de son périmètre ; elle ne copie pas le code des autres responsables.
+
 ## Comparaison expérimentale des régions (CNN seul / contrôles / REINFORCE)
 
 Le script `scripts/evaluate_region_selection.py` compare, sur exactement les mêmes images et avec le même checkpoint ResNet18 :

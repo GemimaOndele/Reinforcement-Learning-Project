@@ -1,0 +1,70 @@
+name: SceneFocus Intel scientific candidate
+on:
+  push:
+    branches: [integration-candidate]
+    paths:
+      - '.github/workflows/intel-scientific-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scenefocus-intel-candidate
+  cancel-in-progress: false
+jobs:
+  scientific:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU runtime and public dataset client
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt kagglehub
+      - name: Retrieve official Intel dataset (no credentials or mirrors)
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import kagglehub
+          root = Path(kagglehub.dataset_download("puneet6060/intel-image-classification")).resolve()
+          if not (root/"seg_train").is_dir() or not (root/"seg_test").is_dir():
+              raise SystemExit("Unexpected dataset layout")
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write(f"INTEL_ROOT={root}\n")
+          print("Dataset cache version:", root.name)
+          PY
+      - name: Reconstruct R2 split, explicitly candidate only
+        run: |
+          python -m src.data.prepare_dataset --data-root "$INTEL_ROOT" --output candidate_manifest.csv --seed 42 --validation-fraction 0.2
+      - name: Actual training and test after validation selection
+        run: |
+          python scripts/run_scientific_pipeline.py --data-root "$INTEL_ROOT" --manifest candidate_manifest.csv --train-cnn --epochs 10 --seed 42 --episodes 1000 --device cpu --output candidate-evidence
+      - name: Collect scientific files, never publish dataset or intermediate weights
+        if: always()
+        run: |
+          mkdir -p scientific-candidate
+          if [ -f candidate_manifest.csv ]; then cp candidate_manifest.csv scientific-candidate/; fi
+          if [ -d candidate-evidence ]; then
+            cp -r candidate-evidence/models scientific-candidate/ 2>/dev/null || true
+            mkdir -p scientific-candidate/results
+            find candidate-evidence/results -maxdepth 1 -type f -exec cp {} scientific-candidate/results/ \;
+            if [ -d candidate-evidence/results/reinforce_run ]; then
+              mkdir -p scientific-candidate/results/reinforce_run
+              find candidate-evidence/results/reinforce_run -maxdepth 1 -type f \( -name '*.csv' -o -name '*.json' -o -name '*.png' \) -exec cp {} scientific-candidate/results/reinforce_run/ \;
+            fi
+          fi
+          printf 'CANDIDATE ONLY\nCommit: %s\nDataset: puneet6060/intel-image-classification\nReconstructed R2 split: seed42 80/20; original R2 manifest not yet supplied.\nCPU; no scientific claims until actual outputs and independent review.\n' "$GITHUB_SHA" > scientific-candidate/README.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intel-scientific-candidate-seed42
+          path: scientific-candidate/
+          retention-days: 1
+          if-no-files-found: error

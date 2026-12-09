@@ -25,7 +25,7 @@ def summarize_runs(reports: list[dict]) -> dict:
             "std": statistics.pstdev(values),
             "values": values,
         }
-    summary["seeds"] = [int(report["seed"]) for report in reports]
+    # One classifier inference is made on reset, then one per environment action.\n    call_values = [float(report["full_validation"]["mean_steps"]) + 1.0 for report in reports]\n    summary["mean_classifier_calls"] = {\n        "mean": statistics.fmean(call_values),\n        "std": statistics.pstdev(call_values),\n        "values": call_values,\n    }\n    summary["seeds"] = [int(report["seed"]) for report in reports]
     summary["runs"] = len(reports)
     summary["classifier_sha256"] = reports[0]["classifier_sha256"]
     summary["manifest_sha256"] = reports[0]["manifest_sha256"]

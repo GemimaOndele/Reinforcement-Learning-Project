@@ -31,7 +31,7 @@ def create_env_from_manifest(
     reward_mode = expected_reward if reward_mode is None else reward_mode
     if split != "train" and reward_mode == "label":
         raise ValueError("validation/test must not use label-based rewards")
-    root = Path(data_root).expanduser()
+    root = Path(data_root).expanduser().resolve()
     manifest = Path(manifest_path).expanduser()
     if not manifest.is_file():
         raise FileNotFoundError(manifest)
@@ -44,11 +44,22 @@ def create_env_from_manifest(
     if len(class_names) != 6:
         raise ValueError(f"expected six classes in split {split!r}, got {class_names}")
     mapping = {name: index for index, name in enumerate(class_names)}
-    image_paths, labels = [], []
+    image_paths, labels, seen_paths = [], [], set()
     for row in rows:
-        image_path = root / row["filepath"]
+        relative_path = Path(row.get("filepath", ""))
+        if not row.get("filepath") or relative_path.is_absolute() or ".." in relative_path.parts:
+            raise ValueError(f"manifest filepath must be a safe relative path: {row.get('filepath')!r}")
+        image_path = (root / relative_path).resolve()
+        # Also reject symlinks that would escape the declared dataset root.
+        if not image_path.is_relative_to(root):
+            raise ValueError(f"manifest filepath escapes data_root: {row['filepath']!r}")
+        if image_path in seen_paths:
+            raise ValueError(f"manifest contains duplicate filepath: {row['filepath']!r}")
+        seen_paths.add(image_path)
         if not image_path.is_file():
             raise FileNotFoundError(image_path)
+        if row.get("label") not in mapping:
+            raise ValueError(f"unknown label in manifest row: {row.get('label')!r}")
         image_paths.append(image_path)
         labels.append(mapping[row["label"]])
 

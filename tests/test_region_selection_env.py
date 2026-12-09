@@ -160,3 +160,64 @@ def test_dictionary_classifier_rejects_mismatched_class_names():
     )
     with pytest.raises(ValueError, match="class_names must match"):
         env.reset(seed=42)
+
+
+def test_manifest_factory_uses_labels_only_for_training(tmp_path):
+    import csv
+    from PIL import Image
+    from src.environment import create_env_from_manifest
+
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    rows = []
+    for index, name in enumerate(names):
+        image_path = tmp_path / f"{name}.png"
+        Image.fromarray(np.full((16, 20, 3), index, dtype=np.uint8)).save(image_path)
+        rows.append({
+            "filepath": image_path.name,
+            "label": name,
+            "split": "train",
+            "source": "seg_train",
+        })
+        rows.append({
+            "filepath": image_path.name,
+            "label": name,
+            "split": "validation",
+            "source": "seg_train",
+        })
+    manifest = tmp_path / "manifest.csv"
+    with manifest.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split", "source"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    train_env = create_env_from_manifest(
+        tmp_path, manifest, classifier=FixedClassifier(), split="train"
+    )
+    assert train_env.reward_mode == "label"
+    assert train_env.labels.tolist() == list(range(6))
+
+    validation_env = create_env_from_manifest(
+        tmp_path, manifest, classifier=FixedClassifier(), split="validation"
+    )
+    assert validation_env.reward_mode == "confidence"
+    assert validation_env.labels is None
+    _, info = validation_env.reset(seed=42)
+    assert "label" not in info and "labels" not in info
+
+
+def test_manifest_factory_rejects_label_reward_on_validation(tmp_path):
+    import csv
+    from src.environment import create_env_from_manifest
+
+    manifest = tmp_path / "manifest.csv"
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    with manifest.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split"])
+        writer.writeheader()
+        for name in names:
+            writer.writerow({"filepath": "unused.png", "label": name, "split": "validation"})
+    with pytest.raises(ValueError, match="must not use label-based"):
+        create_env_from_manifest(
+            tmp_path, manifest, classifier=FixedClassifier(),
+            split="validation", reward_mode="label"
+        )

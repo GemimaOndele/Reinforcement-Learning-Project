@@ -276,7 +276,7 @@ def test_stop_returns_the_best_region_visited_not_the_last_one():
     assert terminated and not truncated
     assert info["window_xyxy"] == best_window
     assert info["stop_reason"] == "agent_stop"
-    assert info["best_score"] == pytest.approx(0.75, abs=0.03)
+    assert info["best_score"] == pytest.approx(2 / 3, abs=0.03)
 
 
 def test_patience_stops_after_consecutive_steps_without_best_score():

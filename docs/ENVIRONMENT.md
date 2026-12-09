@@ -106,3 +106,8 @@ python scripts/run_reinforce_seeds.py \
 Chaque seed produit son propre dossier avec le rapport `validation_selection.json`. Le script agrège accuracy, F1 macro, nombre moyen d'actions (`mean_steps`), nombre moyen d'inférences du classificateur (`mean_classifier_calls`) et taux d'épisodes arrêtés avant le budget, avec moyenne et écart-type dans `seed_summary.json`. Une inférence est comptée au `reset()` puis une par action ; le coût classificateur vaut donc `mean_steps + 1`. Il vérifie que toutes les runs utilisent les mêmes empreintes de manifeste et de checkpoint. La sélection se fait sur validation ; le test officiel ne doit être évalué qu'après gel de la configuration.
 
 Ces commandes exigent les données Intel préparées, le checkpoint ResNet18 R2 et un checkpoint REINFORCE entraîné. Aucune métrique réelle n'est fournie par le code seul : les rapports doivent être produits sur les fichiers locaux de l'équipe.
+
+
+### Métriques d'un épisode
+
+`summarize_trajectory(info["trajectory"], stop_reason=info["stop_reason"])` retourne le nombre d'actions, les inférences classificateur (une au reset + une par action), la fréquence de chaque action et les scores. `summarize_episode_metrics([...])` agrège ensuite le nombre moyen d'actions/inférences, leur écart-type et les raisons d'arrêt. Ces fonctions sont indépendantes de l'agent et peuvent être appelées par le runner REINFORCE après chaque épisode.

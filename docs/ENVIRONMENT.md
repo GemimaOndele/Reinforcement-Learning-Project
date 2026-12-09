@@ -4,10 +4,16 @@ src.environment.RegionSelectionEnv implémente le contrat commun décrit dans do
 
 - Observation : crop RGB uint8 redimensionné en 224 × 224 × 3.
 - Actions : 0=UP, 1=DOWN, 2=LEFT, 3=RIGHT, 4=SHRINK, 5=STOP.
-- STOP termine l'épisode (terminated=True). Le budget max_steps interrompt l'épisode (truncated=True).
+- STOP termine l'épisode (terminated=True). Le budget max_steps interrompt l'épisode (truncated=True). Une patience optionnelle peut aussi terminer l'épisode après plusieurs étapes sans nouveau meilleur score.
 - Les coordonnées sont bornées à l'image ; la fenêtre respecte min_window_ratio.
-- info contient la fenêtre, les probabilités du classificateur et la trajectoire, jamais le label.
+- info contient la fenêtre courante/finale, la meilleure fenêtre, le meilleur score, le compteur de non-amélioration, la raison d'arrêt, les probabilités et la trajectoire, jamais le label.
 - load_images_from_class_folders(root) charge les six dossiers dans l'ordre alphabétique convenu. Pour les grands jeux de données, ImagePathDataset et la factory chargent une seule image à la fois afin d'éviter de placer tout Intel en mémoire.
+
+## Sélection de la meilleure région et critères d'arrêt
+
+L'environnement mémorise le meilleur score et la fenêtre qui l'a produit pendant chaque épisode. À STOP ou à la fin du budget, l'observation finale correspond à cette meilleure fenêtre, même si les dernières actions ont dégradé le score. `info["best_window_xyxy"]` et `info["best_score"]` permettent de suivre cette sélection.
+
+Pour étudier le critère « nombre maximal d'étapes sans amélioration » décrit dans le cahier des charges, définir `no_improvement_patience=N` avec un entier strictement positif. L'épisode se termine (`terminated=True`, `stop_reason="no_improvement"`) après N actions consécutives sans nouveau meilleur score. La comparaison se fait avec le score d'entraînement de la vraie classe en mode `label`, et avec la confiance maximale en validation/test en mode `confidence`, sans utiliser les labels de ces splits. Par défaut (`None`), seul STOP ou `max_steps` arrête l'épisode.
 
 ## Récompense et prévention des fuites
 

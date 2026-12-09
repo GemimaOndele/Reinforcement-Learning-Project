@@ -100,7 +100,20 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
 
     def _predict(self, observation: np.ndarray) -> np.ndarray:
         predict = getattr(self.classifier, "predict", self.classifier)
-        probs = np.asarray(predict(observation), dtype=np.float32).squeeze()
+        prediction = predict(observation)
+        if isinstance(prediction, dict):
+            # SceneClassifier (R2) exposes {class_name: probability}; its
+            # checkpoint stores the canonical alphabetical class order.
+            class_names = getattr(self.classifier, "class_names", None)
+            if class_names is None:
+                class_names = sorted(prediction)
+            if len(class_names) != 6 or set(class_names) != set(prediction):
+                raise ValueError(
+                    "classifier class_names must match the six probability keys"
+                )
+            probs = np.asarray([prediction[name] for name in class_names], dtype=np.float32)
+        else:
+            probs = np.asarray(prediction, dtype=np.float32).squeeze()
         if probs.shape != (6,):
             raise ValueError("classifier.predict must return six class probabilities")
         if not np.all(np.isfinite(probs)) or np.any(probs < 0) or probs.sum() <= 0:

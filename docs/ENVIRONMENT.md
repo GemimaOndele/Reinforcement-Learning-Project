@@ -24,7 +24,28 @@ Pour validation et test, utiliser reward_mode="confidence" sans fournir les labe
     obs, info = env.reset(seed=42)
     obs, reward, terminated, truncated, info = env.step(0)
 
-Le classificateur expose predict(image_rgb) et renvoie six probabilités, pour une image RGB uint8.
+Le classificateur expose predict(image_rgb). Le classificateur ResNet18 de R2 renvoie un dictionnaire de probabilités ; l'environnement le remet dans l'ordre de class_names du checkpoint. Les classificateurs renvoyant directement un vecteur de six probabilités restent compatibles.
+
+## Intégration avec le pipeline R2
+
+Après génération du manifeste et entraînement du ResNet18 (PR R2), la factory lit le CSV, charge les images et vérifie l'ordre des classes du checkpoint :
+
+    from src.environment import create_env_from_manifest
+
+    train_env = create_env_from_manifest(
+        data_root="data",
+        manifest_path="outputs/data_manifest.csv",
+        checkpoint_path="outputs/resnet18_best.pt",
+        split="train",
+    )
+    validation_env = create_env_from_manifest(
+        data_root="data",
+        manifest_path="outputs/data_manifest.csv",
+        checkpoint_path="outputs/resnet18_best.pt",
+        split="validation",
+    )
+
+La factory active automatiquement la récompense label-based pour train et la récompense confidence pour validation/test. Les labels de validation/test ne sont pas transmis à l'environnement. Pour utiliser les factories depuis le runner R1, passer `src.environment.factory:create_env_from_manifest` à `--train-env-factory` et `--eval-env-factory`, avec les arguments propres à chaque split dans les options JSON du runner.
 
 ## Tests
 

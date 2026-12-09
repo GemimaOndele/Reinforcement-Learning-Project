@@ -56,7 +56,7 @@ def main() -> None:
             total_reward += float(reward)
         payload = {
             "seed": args.seed, "split": args.split, "image_index": args.image_index,
-            "reward": total_reward, "steps": info["step"],
+            "reward": total_reward, "steps": info["step"],\n            "classifier_calls": info["step"] + 1,
             "stop_reason": info["stop_reason"],
             "best_score": info["best_score"],
             "best_window_xyxy": info["best_window_xyxy"],

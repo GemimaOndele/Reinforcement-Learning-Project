@@ -264,3 +264,15 @@ def test_experiment_runner_uses_validation_reward_only_when_explicitly_label_fre
     metadata = json.loads((output_dir / "run_config.json").read_text(encoding="utf-8"))
     assert metadata["validation_reward_is_label_free"] is True
     assert metadata["checkpoint_selection"] == "best_validation_reward"
+
+
+def test_uint8_dark_crop_is_scaled_even_when_maximum_is_one():
+    from src.agents.reinforce import _to_chw_float
+    obs = np.ones((224, 224, 3), dtype=np.uint8)
+    assert torch.allclose(_to_chw_float(obs), torch.full((3, 224, 224), 1 / 255))
+
+
+def test_normalized_float_crop_is_not_rescaled():
+    from src.agents.reinforce import _to_chw_float
+    obs = np.ones((224, 224, 3), dtype=np.float32)
+    assert torch.equal(_to_chw_float(obs), torch.ones((3, 224, 224)))

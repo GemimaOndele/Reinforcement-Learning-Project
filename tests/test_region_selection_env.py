@@ -340,3 +340,35 @@ def test_manifest_factory_rejects_duplicate_image_paths(tmp_path):
         create_env_from_manifest(
             tmp_path, manifest, classifier=FixedClassifier(), split="validation"
         )
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 1.5])
+def test_observation_size_must_be_a_positive_integer(value):
+    with pytest.raises(ValueError, match="observation_size must be a positive integer"):
+        make_env(observation_size=value)
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 1.5])
+def test_max_steps_must_be_a_positive_integer(value):
+    with pytest.raises(ValueError, match="max_steps must be a positive integer"):
+        make_env(max_steps=value)
+
+
+@pytest.mark.parametrize("image_index", [True, 1.5, "1"])
+def test_reset_rejects_non_integer_image_index(image_index):
+    env = make_env()
+    with pytest.raises(ValueError, match="image_index must be an integer"):
+        env.reset(seed=0, options={"image_index": image_index})
+
+
+@pytest.mark.parametrize("pixel", [float("nan"), float("inf"), -float("inf")])
+def test_rgb_rejects_non_finite_float_pixels(pixel):
+    env = RegionSelectionEnv(
+        [np.zeros((16, 16, 3), dtype=np.float32)],
+        FixedClassifier(),
+    )
+    image = np.zeros((16, 16, 3), dtype=np.float32)
+    image[0, 0, 0] = pixel
+    env.images = [image]
+    with pytest.raises(ValueError, match="only finite values"):
+        env.reset(seed=0)

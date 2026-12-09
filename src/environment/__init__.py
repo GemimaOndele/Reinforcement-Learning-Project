@@ -5,7 +5,8 @@ from .region_selection import Action, RegionSelectionEnv
 
 __all__ = [
     "Action",
-    "DEFAULT_CLASS_NAMES",\n    "ImagePathDataset",
+    "DEFAULT_CLASS_NAMES",
+    "ImagePathDataset",
     "RegionSelectionEnv",
     "load_images_from_class_folders",
     "create_env_from_manifest",

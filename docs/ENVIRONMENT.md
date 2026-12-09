@@ -13,7 +13,12 @@ src.environment.RegionSelectionEnv implémente le contrat commun décrit dans do
 
 L'environnement mémorise le meilleur score et la fenêtre qui l'a produit pendant chaque épisode. À STOP ou à la fin du budget, l'observation finale correspond à cette meilleure fenêtre, même si les dernières actions ont dégradé le score. `info["best_window_xyxy"]` et `info["best_score"]` permettent de suivre cette sélection.
 
-Pour étudier le critère « nombre maximal d'étapes sans amélioration » décrit dans le cahier des charges, définir `no_improvement_patience=N` avec un entier strictement positif. L'épisode se termine (`terminated=True`, `stop_reason="no_improvement"`) après N actions consécutives sans nouveau meilleur score. La comparaison se fait avec le score d'entraînement de la vraie classe en mode `label`, et avec la confiance maximale en validation/test en mode `confidence`, sans utiliser les labels de ces splits. Par défaut (`None`), seul STOP ou `max_steps` arrête l'épisode.
+Deux variantes du cahier des charges sont disponibles avec `no_improvement_patience=N` (entier strictement positif) :
+
+- `no_improvement_mode="consecutive"` : critère B, le compteur est remis à zéro dès que le score courant dépasse celui de l'étape précédente ; il augmente sinon.
+- `no_improvement_mode="since_best"` : critère C, le compteur est remis à zéro uniquement lorsqu'un nouveau meilleur score de l'épisode est obtenu ; une remontée qui reste sous le meilleur score ne le remet pas à zéro.
+
+Dans les deux cas, l'épisode se termine (`terminated=True`, `stop_reason="no_improvement"`) après N étapes sans amélioration selon la référence choisie. Le score utilisé est celui de la vraie classe en mode `label` pendant l'entraînement, et la confiance maximale en mode `confidence` pour validation/test, sans utiliser les labels de ces splits. Par défaut (`no_improvement_patience=None`), seul STOP ou `max_steps` arrête l'épisode.
 
 ## Récompense et prévention des fuites
 

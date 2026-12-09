@@ -87,3 +87,17 @@ def test_real_r2_r3_interfaces_with_synthetic_fixture(tmp_path):
     assert report["full_validation"]["images"] == 6
     assert (out / "best_reinforce_checkpoint.pt").is_file()
     assert len(report["classifier_sha256"]) == 64
+
+    # Confidence reward is an explicit label-free training ablation.
+    confidence_out = tmp_path / "run-confidence"
+    subprocess.run([sys.executable, str(script), "--data-root", str(root),
+                    "--manifest", str(manifest), "--classifier", str(cnn),
+                    "--output-dir", str(confidence_out), "--episodes", "1",
+                    "--batch-size", "1", "--eval-episodes", "1",
+                    "--eval-every-updates", "1", "--validation-limit", "6",
+                    "--max-steps", "2", "--train-reward-mode", "confidence",
+                    "--device", "cpu"], check=True)
+    confidence_report = json.loads(
+        (confidence_out / "validation_selection.json").read_text()
+    )
+    assert confidence_report["train_reward_mode"] == "confidence"

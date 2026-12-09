@@ -43,14 +43,19 @@ jobs:
       - name: Reconstruct R2 split, explicitly candidate only
         run: |
           python -m src.data.prepare_dataset --data-root "$INTEL_ROOT" --output candidate_manifest.csv --seed 42 --validation-fraction 0.2
+      - name: Correct exact cross-split duplicates, preserving the official test
+        run: |
+          python scripts/correct_candidate_manifest.py --data-root "$INTEL_ROOT" --source candidate_manifest.csv --output corrected_manifest.csv --report candidate_deduplication.json
       - name: Actual training and test after validation selection
         run: |
-          python scripts/run_scientific_pipeline.py --data-root "$INTEL_ROOT" --manifest candidate_manifest.csv --train-cnn --epochs 10 --seed 42 --episodes 1000 --device cpu --output candidate-evidence
+          python scripts/run_scientific_pipeline.py --data-root "$INTEL_ROOT" --manifest corrected_manifest.csv --train-cnn --epochs 10 --seed 42 --episodes 1000 --device cpu --output candidate-evidence
       - name: Collect scientific files, never publish dataset or intermediate weights
         if: always()
         run: |
           mkdir -p scientific-candidate
-          if [ -f candidate_manifest.csv ]; then cp candidate_manifest.csv scientific-candidate/; fi
+          for f in candidate_manifest.csv corrected_manifest.csv candidate_deduplication.json; do
+            if [ -f "$f" ]; then cp "$f" scientific-candidate/; fi
+          done
           if [ -d candidate-evidence ]; then
             cp -r candidate-evidence/models scientific-candidate/ 2>/dev/null || true
             mkdir -p scientific-candidate/results
@@ -60,11 +65,11 @@ jobs:
               find candidate-evidence/results/reinforce_run -maxdepth 1 -type f \( -name '*.csv' -o -name '*.json' -o -name '*.png' \) -exec cp {} scientific-candidate/results/reinforce_run/ \;
             fi
           fi
-          printf 'CANDIDATE ONLY\nCommit: %s\nDataset: puneet6060/intel-image-classification\nReconstructed R2 split: seed42 80/20; original R2 manifest not yet supplied.\nCPU; no scientific claims until actual outputs and independent review.\n' "$GITHUB_SHA" > scientific-candidate/README.txt
+          printf 'CANDIDATE ONLY\nCommit: %s\nDataset: puneet6060/intel-image-classification\nReconstructed R2 split: seed42 80/20, corrected exact cross-split duplicates; official test retained. Original R2 manifest not yet supplied.\nCPU; no scientific claims until actual outputs and independent review.\n' "$GITHUB_SHA" > scientific-candidate/README.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: intel-scientific-candidate-seed42
+          name: intel-scientific-candidate-deduplicated-seed42
           path: scientific-candidate/
           retention-days: 1
           if-no-files-found: error

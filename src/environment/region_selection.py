@@ -38,6 +38,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         step_cost: float = 0.01,
         terminal_bonus: float = 0.10,
         reward_mode: str = "confidence",
+        no_improvement_patience: int | None = None,
     ) -> None:
         super().__init__()
         if len(images) == 0:
@@ -56,6 +57,12 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             raise ValueError("step_cost must be finite and non-negative")
         if not math.isfinite(terminal_bonus) or terminal_bonus < 0:
             raise ValueError("terminal_bonus must be finite and non-negative")
+        if no_improvement_patience is not None and (
+            isinstance(no_improvement_patience, bool)
+            or not isinstance(no_improvement_patience, int)
+            or no_improvement_patience <= 0
+        ):
+            raise ValueError("no_improvement_patience must be a positive integer or None")
         if reward_mode not in {"label", "confidence"}:
             raise ValueError("reward_mode must be 'label' or 'confidence'")
         if reward_mode == "confidence" and labels is not None:
@@ -81,6 +88,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         self.step_cost = step_cost
         self.terminal_bonus = terminal_bonus
         self.reward_mode = reward_mode
+        self.no_improvement_patience = no_improvement_patience
         self.action_space = spaces.Discrete(6)
         self.observation_space = spaces.Box(
             0, 255, (observation_size, observation_size, 3), dtype=np.uint8
@@ -145,6 +153,10 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             "window_normalized": (x0 / w, y0 / h, x1 / w, y1 / h),
             "step": self._steps,
             "classifier_probabilities": self._last_probs.copy(),
+            "best_window_xyxy": self._best_window,
+            "best_score": self._best_score,
+            "no_improvement_steps": self._no_improvement_steps,
+            "stop_reason": self._stop_reason,
             "trajectory": [dict(item) for item in self._trajectory],
         }
         if action is not None:
@@ -168,6 +180,11 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         obs = self._crop()
         self._last_probs = self._predict(obs)
         self._previous_score = self._score(self._last_probs)
+        self._best_score = self._previous_score
+        self._best_window = self._window
+        self._best_probs = self._last_probs.copy()
+        self._no_improvement_steps = 0
+        self._stop_reason = None
         self._trajectory.append({"step": 0, "action": "reset", "window_xyxy": self._window})
         return obs, self._info()
 
@@ -202,25 +219,58 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             raise ValueError("action must be an integer in [0, 5]")
         action = Action(int(action))
         self._steps += 1
-        terminated = action == Action.STOP
-        if not terminated:
+        previous_score = self._previous_score
+        requested_stop = action == Action.STOP
+        if not requested_stop:
             self._move(action)
+
         obs = self._crop()
         self._last_probs = self._predict(obs)
         score = self._score(self._last_probs)
-        reward = score - self._previous_score - self.step_cost
-        self._previous_score = score
-        if terminated:
-            if self.reward_mode == "label":
-                if int(self._last_probs.argmax()) == int(self.labels[self._image_index]):
-                    reward += self.terminal_bonus
-            else:
-                reward += self.terminal_bonus * score
+        reward = score - previous_score - self.step_cost
+
+        if score > self._best_score + 1e-12:
+            self._best_score = score
+            self._best_window = self._window
+            self._best_probs = self._last_probs.copy()
+            self._no_improvement_steps = 0
+        elif not requested_stop:
+            self._no_improvement_steps += 1
+
+        patience_stop = (
+            not requested_stop
+            and self.no_improvement_patience is not None
+            and self._no_improvement_steps >= self.no_improvement_patience
+        )
+        terminated = requested_stop or patience_stop
         truncated = self._steps >= self.max_steps and not terminated
+
+        # The episode always returns the best region found, not merely the last
+        # region visited. This is important when confidence fluctuates.
+        if terminated or truncated:
+            self._window = self._best_window
+            self._last_probs = self._best_probs.copy()
+            obs = self._crop()
+            reward = self._best_score - previous_score - self.step_cost
+            if requested_stop or patience_stop:
+                if self.reward_mode == "label":
+                    if int(self._last_probs.argmax()) == int(self.labels[self._image_index]):
+                        reward += self.terminal_bonus
+                else:
+                    reward += self.terminal_bonus * self._best_score
+            self._stop_reason = (
+                "agent_stop" if requested_stop
+                else "no_improvement" if patience_stop
+                else "max_steps"
+            )
+
+        self._previous_score = score
         self._episode_done = terminated or truncated
         self._trajectory.append({
             "step": self._steps,
             "action": self.ACTION_NAMES[int(action)],
             "window_xyxy": self._window,
+            "score": float(score),
+            "best_score": float(self._best_score),
         })
         return obs, float(reward), bool(terminated), bool(truncated), self._info(int(action))

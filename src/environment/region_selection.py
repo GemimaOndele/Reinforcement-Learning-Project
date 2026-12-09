@@ -1,5 +1,6 @@
 """Gymnasium environment for sequential image-region selection."""
 from enum import IntEnum
+import math
 from typing import Any, Sequence
 
 import gymnasium as gym
@@ -47,6 +48,14 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             raise ValueError("require 0 < min_window_ratio <= initial_window_ratio <= 1")
         if not 0 < move_fraction <= 1:
             raise ValueError("move_fraction must be in (0, 1]")
+        if not math.isfinite(initial_window_ratio) or not math.isfinite(min_window_ratio):
+            raise ValueError("window ratios must be finite")
+        if not math.isfinite(move_fraction):
+            raise ValueError("move_fraction must be finite")
+        if not math.isfinite(step_cost) or step_cost < 0:
+            raise ValueError("step_cost must be finite and non-negative")
+        if not math.isfinite(terminal_bonus) or terminal_bonus < 0:
+            raise ValueError("terminal_bonus must be finite and non-negative")
         if reward_mode not in {"label", "confidence"}:
             raise ValueError("reward_mode must be 'label' or 'confidence'")
         if reward_mode == "confidence" and labels is not None:
@@ -56,7 +65,10 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         if labels is not None and len(labels) != len(images):
             raise ValueError("images and labels must have the same length")
 
-        self.images = [self._rgb(image) for image in images]
+        # Keep image sources lazy: large image datasets should not be copied
+        # entirely into RAM. Only the image selected by reset() is decoded.
+        self.images = images
+        self._current_image = None
         self.labels = None if labels is None else np.asarray(labels, dtype=np.int64)
         if self.labels is not None and np.any((self.labels < 0) | (self.labels >= 6)):
             raise ValueError("labels must be class indices in [0, 5]")
@@ -91,7 +103,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
 
     def _crop(self) -> np.ndarray:
         x0, y0, x1, y1 = self._window
-        crop = self.images[self._image_index][y0:y1, x0:x1]
+        crop = self._current_image[y0:y1, x0:x1]
         return np.asarray(
             Image.fromarray(crop).resize(
                 (self.observation_size, self.observation_size), Image.Resampling.BILINEAR
@@ -127,7 +139,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
 
     def _info(self, action: int | None = None) -> dict[str, Any]:
         x0, y0, x1, y1 = self._window
-        h, w = self.images[self._image_index].shape[:2]
+        h, w = self._current_image.shape[:2]
         info = {
             "window_xyxy": self._window,
             "window_normalized": (x0 / w, y0 / h, x1 / w, y1 / h),
@@ -146,7 +158,8 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         self._image_index = int(self.np_random.integers(len(self.images))) if index is None else int(index)
         if not 0 <= self._image_index < len(self.images):
             raise IndexError("image_index is outside the dataset")
-        h, w = self.images[self._image_index].shape[:2]
+        self._current_image = self._rgb(self.images[self._image_index])
+        h, w = self._current_image.shape[:2]
         ww = max(1, round(w * self.initial_window_ratio))
         wh = max(1, round(h * self.initial_window_ratio))
         x0, y0 = (w - ww) // 2, (h - wh) // 2
@@ -159,7 +172,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         return obs, self._info()
 
     def _move(self, action: Action) -> None:
-        h, w = self.images[self._image_index].shape[:2]
+        h, w = self._current_image.shape[:2]
         x0, y0, x1, y1 = self._window
         ww, wh = x1 - x0, y1 - y0
         if action == Action.SHRINK:

@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 from PIL import Image
 from src.agents.reinforce import ReinforceAgent
-from src.environment import create_env_from_manifest, plot_trajectory
+from src.environment import create_env_from_manifest, plot_trajectory, summarize_trajectory
 from src.models.classifier import SceneClassifier
 
 
@@ -56,8 +56,8 @@ def main() -> None:
             total_reward += float(reward)
         payload = {
             "seed": args.seed, "split": args.split, "image_index": args.image_index,
-            "reward": total_reward, "steps": info["step"],
-            "classifier_calls": info["step"] + 1,
+            "reward": total_reward,
+            **summarize_trajectory(info["trajectory"], stop_reason=info["stop_reason"]),
             "stop_reason": info["stop_reason"],
             "best_score": info["best_score"],
             "best_window_xyxy": info["best_window_xyxy"],

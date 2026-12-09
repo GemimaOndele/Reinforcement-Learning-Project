@@ -227,6 +227,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         obs = self._crop()
         self._last_probs = self._predict(obs)
         score = self._score(self._last_probs)
+        visited_window = self._window
         reward = score - previous_score - self.step_cost
 
         if score > self._best_score + 1e-12:
@@ -269,7 +270,8 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         self._trajectory.append({
             "step": self._steps,
             "action": self.ACTION_NAMES[int(action)],
-            "window_xyxy": self._window,
+            "window_xyxy": visited_window,
+            "selected_window_xyxy": self._window,
             "score": float(score),
             "best_score": float(self._best_score),
         })

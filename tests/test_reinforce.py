@@ -211,7 +211,9 @@ def test_experiment_runner_writes_checkpoints_and_validation_csv(tmp_path, monke
     main()
 
     assert (output_dir / "reinforce_checkpoint.pt").exists()
-    assert (output_dir / "best_reinforce_checkpoint.pt").exists()
+    assert (output_dir / "reinforce_checkpoint_episode_000001.pt").exists()
+    assert (output_dir / "reinforce_checkpoint_episode_000002.pt").exists()
+    assert not (output_dir / "best_reinforce_checkpoint.pt").exists()
     assert (output_dir / "run_config.json").exists()
     with (output_dir / "train_metrics.csv").open(newline="", encoding="utf-8") as stream:
         assert len(list(csv.DictReader(stream))) == 2
@@ -220,6 +222,8 @@ def test_experiment_runner_writes_checkpoints_and_validation_csv(tmp_path, monke
     assert len(validation_rows) == 2
     assert [row["episode"] for row in validation_rows] == ["1", "2"]
     assert all(0.0 <= float(row["mean_stop_rate"]) <= 1.0 for row in validation_rows)
+    assert all(row["mean_reward"] == "" and row["std_reward"] == "" for row in validation_rows)
+    assert all(row["checkpoint"].endswith(".pt") for row in validation_rows)
 
 
 @pytest.mark.parametrize(
@@ -234,3 +238,29 @@ def test_experiment_runner_writes_checkpoints_and_validation_csv(tmp_path, monke
 def test_reinforce_config_rejects_invalid_hyperparameters(kwargs):
     with pytest.raises(ValueError):
         ReinforceConfig(**kwargs)
+
+
+
+def test_experiment_runner_uses_validation_reward_only_when_explicitly_label_free(tmp_path, monkeypatch):
+    import sys
+    from scripts.train_reinforce import main
+
+    output_dir = tmp_path / "reinforce-label-free-validation"
+    monkeypatch.setattr(sys, "argv", [
+        "train_reinforce.py",
+        "--train-env-factory", "test_reinforce:create_runner_test_env",
+        "--eval-env-factory", "test_reinforce:create_runner_test_env",
+        "--episodes", "1",
+        "--eval-episodes", "1",
+        "--eval-every-updates", "1",
+        "--batch-size", "1",
+        "--validation-reward-is-label-free",
+        "--output-dir", str(output_dir),
+    ])
+    main()
+
+    assert (output_dir / "best_reinforce_checkpoint.pt").exists()
+    import json
+    metadata = json.loads((output_dir / "run_config.json").read_text(encoding="utf-8"))
+    assert metadata["validation_reward_is_label_free"] is True
+    assert metadata["checkpoint_selection"] == "best_validation_reward"

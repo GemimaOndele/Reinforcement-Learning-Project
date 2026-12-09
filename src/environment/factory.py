@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .region_selection import RegionSelectionEnv
+from .data import ImagePathDataset\nfrom .region_selection import RegionSelectionEnv
 
 
 def create_env_from_manifest(
@@ -46,13 +46,12 @@ def create_env_from_manifest(
     if len(class_names) != 6:
         raise ValueError(f"expected six classes in split {split!r}, got {class_names}")
     mapping = {name: index for index, name in enumerate(class_names)}
-    images, labels = [], []
+    image_paths, labels = [], []
     for row in rows:
         image_path = root / row["filepath"]
         if not image_path.is_file():
             raise FileNotFoundError(image_path)
-        with Image.open(image_path) as image:
-            images.append(np.asarray(image.convert("RGB"), dtype=np.uint8))
+        image_paths.append(image_path)
         labels.append(mapping[row["label"]])
 
     if classifier is None:
@@ -68,7 +67,7 @@ def create_env_from_manifest(
         )
 
     return RegionSelectionEnv(
-        images=images,
+        images=ImagePathDataset(image_paths),
         classifier=classifier,
         labels=labels if reward_mode == "label" else None,
         reward_mode=reward_mode,

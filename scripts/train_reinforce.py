@@ -71,6 +71,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument(
+        "--validation-reward-is-label-free", action="store_true",
+        help=("Autorise la sélection du meilleur checkpoint sur la récompense de validation. "
+              "À activer uniquement si cette récompense ne dépend d’aucun label."),
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     return parser.parse_args()
 
@@ -103,7 +108,7 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        validation_history: list[dict[str, float | int]] = []
+        validation_history: list[dict[str, float | int | str | None]] = []
         best_validation_reward = float("-inf")
 
         def validate_after_update(episode: int, _loss: float) -> None:
@@ -115,18 +120,30 @@ def main() -> None:
                 eval_env, agent, episodes=args.eval_episodes,
                 seed=args.seed + 1_000_000,
             )
-            rewards = [log.reward for log in eval_logs]
-            mean_reward = statistics.fmean(rewards)
+
+            # Conserver chaque politique évaluée. La validation de classification
+            # (labels réservés aux métriques hors agent) pourra choisir le checkpoint.
+            candidate_path = args.output_dir / f"reinforce_checkpoint_episode_{episode:06d}.pt"
+            agent.save(candidate_path)
+
+            mean_reward = None
+            std_reward = None
+            if args.validation_reward_is_label_free:
+                rewards = [log.reward for log in eval_logs]
+                mean_reward = statistics.fmean(rewards)
+                std_reward = statistics.pstdev(rewards)
+                if mean_reward > best_validation_reward:
+                    best_validation_reward = mean_reward
+                    agent.save(args.output_dir / "best_reinforce_checkpoint.pt")
+
             validation_history.append({
                 "episode": episode,
                 "mean_reward": mean_reward,
-                "std_reward": statistics.pstdev(rewards),
+                "std_reward": std_reward,
                 "mean_length": statistics.fmean(log.length for log in eval_logs),
                 "mean_stop_rate": statistics.fmean(log.stop_rate for log in eval_logs),
+                "checkpoint": candidate_path.name,
             })
-            if mean_reward > best_validation_reward:
-                best_validation_reward = mean_reward
-                agent.save(args.output_dir / "best_reinforce_checkpoint.pt")
 
         train_logs = train_reinforce(
             train_env, agent, episodes=args.episodes,
@@ -153,7 +170,15 @@ def main() -> None:
             "eval_env_factory": args.eval_env_factory,
             "train_env_kwargs": train_kwargs,
             "eval_env_kwargs": eval_kwargs,
-            "note": "La politique reçoit uniquement les observations et récompenses de l'environnement.",
+            "validation_reward_is_label_free": args.validation_reward_is_label_free,
+            "checkpoint_selection": (
+                "best_validation_reward" if args.validation_reward_is_label_free
+                else "external_validation_classification_metrics"
+            ),
+            "note": (
+                "La politique reçoit uniquement les observations et récompenses de l’environnement. "
+                "Par défaut, aucune récompense de validation ne sélectionne le checkpoint."
+            ),
         }
         (args.output_dir / "run_config.json").write_text(
             json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"

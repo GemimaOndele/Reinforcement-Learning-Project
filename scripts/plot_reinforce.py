@@ -33,8 +33,8 @@ def main() -> None:
     train_rewards = read_column(train_csv, "reward")
     eval_rewards = read_column(eval_csv, "mean_reward")
     eval_episodes = [int(value) for value in read_column(eval_csv, "episode")]
-    if not train_rewards or not eval_rewards:
-        raise ValueError("Les fichiers de métriques doivent contenir des épisodes")
+    if not train_rewards:
+        raise ValueError("train_metrics.csv doit contenir des épisodes")
 
     fig, ax = plt.subplots()
     ax.plot(range(1, len(train_rewards) + 1), train_rewards, alpha=0.2, label="Récompense train")
@@ -48,17 +48,20 @@ def main() -> None:
     fig.savefig(args.run_dir / "train_convergence.png", dpi=160)
     plt.close(fig)
 
-    fig, ax = plt.subplots()
-    ax.errorbar(eval_episodes, eval_rewards,
-                yerr=read_column(eval_csv, "std_reward"), marker="o",
-                label="Récompense moyenne validation ± écart-type")
-    ax.set_xlabel("Épisode d'entraînement au checkpoint")
-    ax.set_ylabel("Récompense cumulée")
-    ax.set_title("Convergence de la récompense en validation")
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(args.run_dir / "eval_reward.png", dpi=160)
-    plt.close(fig)
+    # La récompense de validation est volontairement absente par défaut :
+    # elle ne peut sélectionner un checkpoint que si elle est garantie sans label.
+    if eval_rewards:
+        fig, ax = plt.subplots()
+        ax.errorbar(eval_episodes, eval_rewards,
+                    yerr=read_column(eval_csv, "std_reward"), marker="o",
+                    label="Récompense moyenne validation ± écart-type")
+        ax.set_xlabel("Épisode d'entraînement au checkpoint")
+        ax.set_ylabel("Récompense cumulée")
+        ax.set_title("Convergence de la récompense en validation")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(args.run_dir / "eval_reward.png", dpi=160)
+        plt.close(fig)
 
     fig, ax = plt.subplots()
     ax.plot(eval_episodes, read_column(eval_csv, "mean_stop_rate"), marker="o",

@@ -12,6 +12,7 @@ from PIL import Image, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from src.scenefocus.history import HistoryStore, new_key, key_hash
 from src.scenefocus.inference import (CLASSES, InferenceService, decode_image,
     annotate, flag_result, perturb, sha256_file)
 
@@ -40,6 +41,9 @@ RESULTS = Path(os.environ.get("SCENEFOCUS_RESULTS", str(ROOT / "results")))
 st.session_state.setdefault("history", [])
 st.session_state.setdefault("last", None)
 st.session_state.setdefault("robustness", None)
+st.session_state.setdefault("history_key", new_key())
+dsn = os.environ.get("DATABASE_URL")
+store = HistoryStore(dsn) if dsn else None
 
 @st.cache_resource
 def load_service(cnn, policy, cnn_stamp, policy_stamp):
@@ -91,6 +95,11 @@ def add_record(name, image, result, threshold, expected):
            "review": bool(reasons), "reasons": "; ".join(reasons),
            **result["provenance"]}
     st.session_state.history.append(row)
+    if store:
+        try:
+            store.append(st.session_state.history_key, row)
+        except Exception:
+            st.warning("Sauvegarde distante indisponible : analyse conservée dans la session uniquement.")
     return reasons
 
 def show_result(image, result, reasons):
@@ -273,7 +282,31 @@ elif page == "Laboratoire":
         data = json.loads(test.read_text(encoding="utf-8"))
         st.json(data)
 elif page == "Historique":
-    st.subheader("Historique de session")
+    st.subheader("Historique privé des inspections")
+    if store:
+        st.caption("Métadonnées persistantes PostgreSQL, sans photos ni noms de fichiers. Conserve ta clé privée pour retrouver tes résultats après redémarrage.")
+        with st.expander("Clé privée de récupération"):
+            st.code(st.session_state.history_key)
+            recovery = st.text_input("Retrouver un historique", type="password", key="recovery_input")
+            if st.button("Restaurer"):
+                try:
+                    key_hash(recovery)
+                    records = store.recent(recovery)
+                    st.session_state.history_key = recovery
+                    st.session_state.history = records
+                    st.session_state.last = None
+                    st.session_state.robustness = None
+                    st.success(f"{len(records)} enregistrements restaurés.")
+                except Exception:
+                    st.error("Clé invalide ou stockage indisponible.")
+            if st.button("Nouvel historique privé"):
+                st.session_state.history_key = new_key()
+                st.session_state.history = []
+                st.session_state.last = None
+                st.session_state.robustness = None
+                st.rerun()
+    else:
+        st.caption("Stockage distant non configuré : historique de session uniquement.")
     df = pd.DataFrame(st.session_state.history)
     if df.empty:
         st.info("Aucune analyse.")
@@ -283,8 +316,8 @@ elif page == "Historique":
         st.dataframe(shown, hide_index=True, use_container_width=True)
         st.download_button("Exporter le CSV", shown.to_csv(index=False).encode("utf-8-sig"),
                            "scenefocus-inspections.csv","text/csv")
-        st.caption("L'historique contient des métadonnées, pas les photographies. Il est limité à la session.")
-        if st.button("Effacer l'historique de session"):
+        st.caption("Les photographies ne sont pas stockées. Effacer la vue locale ne supprime pas les enregistrements distants.")
+        if st.button("Effacer la vue locale"):
             st.session_state.history = []
             st.session_state.last = None
             st.session_state.robustness = None
@@ -297,4 +330,14 @@ else:
                   {"Artefact":"Rapport de sélection","Fichier":REPORT.name,"Présent":REPORT.is_file()}],
                  hide_index=True)
     st.markdown("Les checkpoints sont fournis par l'équipe au déploiement. Aucun chargement de poids arbitraires via l'interface.")
+    st.subheader("Stockage")
+    if store:
+        try:
+            with store.connect() as conn:
+                conn.execute("SELECT 1 FROM scenefocus_history LIMIT 1")
+            st.success("Connexion PostgreSQL et table d'historique disponibles.")
+        except Exception:
+            st.warning("Stockage configuré mais indisponible.")
+    else:
+        st.info("Mode historique de session : DATABASE_URL absent.")
     st.markdown("**Limites :** six classes, données Intel, modèle non calibré par défaut, revue humaine nécessaire. L'application n'est pas un dispositif de sécurité.")

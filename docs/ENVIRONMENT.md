@@ -57,3 +57,19 @@ La factory active automatiquement la récompense label-based pour train et la r�
 
     python -m pip install -r requirements.txt
     python -m pytest -q
+
+
+## Exploration et visualisation des trajectoires (issue #21)
+
+Chaque élément de `info["trajectory"]` décrit une étape, l'action, la fenêtre visitée et les scores. La fenêtre finale retenue est indiquée par `selected_window_xyxy`. Pour exporter l'objet `info` d'un épisode, enregistrer son champ `trajectory` en JSON, puis produire la figure :
+
+```bash
+python scripts/visualize_trajectory.py \
+  --image /chemin/vers/image_originale.jpg \
+  --trajectory outputs/trajectory.json \
+  --output outputs/trajectory.png
+```
+
+Le JSON peut être directement une liste d'étapes ou un objet contenant la clé `trajectory`. La figure superpose les fenêtres numérotées sur l'image originale et trace l'évolution du score et du meilleur score. Les coordonnées hors image et les trajectoires vides sont rejetées. Cette figure est une preuve d'exploration sur un épisode ; elle ne remplace pas les métriques calculées sur plusieurs épisodes et plusieurs seeds.
+
+Dépendance de visualisation : `matplotlib` (déjà listée dans `requirements.txt`).

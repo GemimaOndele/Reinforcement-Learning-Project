@@ -221,3 +221,30 @@ def test_manifest_factory_rejects_label_reward_on_validation(tmp_path):
             tmp_path, manifest, classifier=FixedClassifier(),
             split="validation", reward_mode="label"
         )
+
+
+def test_manifest_factory_keeps_dataset_lazy_until_reset(tmp_path):
+    import csv
+    from PIL import Image
+    from src.environment import ImagePathDataset, create_env_from_manifest
+
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    rows = []
+    for index, name in enumerate(names):
+        image_path = tmp_path / f"{name}.png"
+        Image.fromarray(np.full((12, 14, 3), index, dtype=np.uint8)).save(image_path)
+        rows.append({"filepath": image_path.name, "label": name, "split": "validation"})
+    manifest = tmp_path / "manifest.csv"
+    with manifest.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    env = create_env_from_manifest(
+        tmp_path, manifest, classifier=FixedClassifier(), split="validation"
+    )
+    assert isinstance(env.images, ImagePathDataset)
+    assert env._current_image is None
+    observation, _ = env.reset(seed=42)
+    assert env._current_image.shape == (12, 14, 3)
+    assert observation.shape == (224, 224, 3)

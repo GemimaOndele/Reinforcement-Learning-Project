@@ -101,6 +101,14 @@ def sha256(path):
     return h.hexdigest()
 
 
+def create_intel_env(*, checkpoint_path, classifier_device, **kwargs):
+    """Factory wrapper keeping the CNN device consistent with the policy."""
+    from src.models.classifier import SceneClassifier
+    from src.environment.factory import create_env_from_manifest
+    model = SceneClassifier(checkpoint_path, device=classifier_device)
+    return create_env_from_manifest(checkpoint_path=checkpoint_path, classifier=model, **kwargs)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, required=True)
@@ -168,11 +176,11 @@ def main():
     if args.device.startswith("cuda"):
         torch.cuda.empty_cache()
     # Existing R1 runner uses actual R3 factory; validation reward never selects a model.
-    factory = "src.environment.factory:create_env_from_manifest"
+    factory = "scripts.run_reinforce_intel:create_intel_env"
     cmd = [sys.executable, str(ROOT / "scripts/train_reinforce.py"),
            "--train-env-factory", factory, "--eval-env-factory", factory,
-           "--train-env-kwargs", json.dumps(dict(common, split="train")),
-           "--eval-env-kwargs", json.dumps(dict(common, split="validation")),
+           "--train-env-kwargs", json.dumps(dict(common, split="train", classifier_device=args.device)),
+           "--eval-env-kwargs", json.dumps(dict(common, split="validation", classifier_device=args.device)),
            "--episodes", str(args.episodes), "--batch-size", str(args.batch_size),
            "--eval-episodes", str(args.eval_episodes),
            "--eval-every-updates", str(args.eval_every_updates),

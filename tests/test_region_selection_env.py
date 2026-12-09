@@ -378,11 +378,11 @@ def test_consecutive_no_improvement_patience_resets_when_score_recovers():
     env = make_env(no_improvement_patience=2, no_improvement_mode="consecutive")
     env.reset(seed=1, options={"image_index": 0})
     scores = iter([0.60, 0.55, 0.58])
-    env._predict = lambda observation: np.asarray(
-        [next(scores), 1.0 - scores_value, 0, 0, 0, 0], dtype=np.float32
-    ) if False else np.asarray(
-        [value := next(scores), 1.0 - value, 0, 0, 0, 0], dtype=np.float32
-    )
+    def predict_with_scores(observation):
+        value = next(scores)
+        return np.asarray([value, 1.0 - value, 0, 0, 0, 0], dtype=np.float32)
+
+    env._predict = predict_with_scores
 
     _, _, terminated, truncated, info = env.step(int(Action.LEFT))
     assert not terminated and not truncated

@@ -110,7 +110,17 @@ def evaluate_seed(args, seed: int) -> dict:
         raise ValueError(
             f"classifier class order {classifier.class_names} differs from manifest {classes}"
         )
-    policy = ReinforceAgent.load(args.policy, device=args.device)
+    policy_path = (
+        args.policy_dir / f"seed_{seed}" / "best_reinforce_checkpoint.pt"
+        if args.policy_dir is not None else args.policy
+    )
+    if not policy_path.is_file():
+        raise FileNotFoundError(policy_path)
+    import torch
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    policy = ReinforceAgent.load(policy_path, device=args.device)
     env = create_env_from_manifest(
         data_root=args.data_root, manifest_path=args.manifest,
         checkpoint_path=args.classifier, classifier=classifier, split=args.split,
@@ -210,7 +220,8 @@ def evaluate_seed(args, seed: int) -> dict:
         "seed": seed, "split": args.split, "images": len(rows),
         "classifier_sha256": file_sha256(args.classifier),
         "manifest_sha256": file_sha256(args.manifest),
-        "policy_sha256": file_sha256(args.policy),
+        "policy_path": str(policy_path),
+        "policy_sha256": file_sha256(policy_path),
         "methods": methods, "episodes": evidence,
         "policy_mode": "stochastic" if args.stochastic_policy else "deterministic",
         "test_used_for_selection": False,
@@ -223,7 +234,12 @@ def main() -> None:
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--classifier", type=Path, required=True)
-    parser.add_argument("--policy", type=Path, required=True)
+    policy_group = parser.add_mutually_exclusive_group(required=True)
+    policy_group.add_argument("--policy", type=Path)
+    policy_group.add_argument(
+        "--policy-dir", type=Path,
+        help="Directory produced by run_reinforce_seeds.py; expects seed_<N>/best_reinforce_checkpoint.pt.",
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--split", choices=("validation", "test"), default="validation")
     parser.add_argument("--seeds", default="42,43,44")
@@ -243,9 +259,13 @@ def main() -> None:
         parser.error("max-steps must be positive and window-ratio in (0, 1]")
     if args.no_improvement_patience is not None and args.no_improvement_patience < 1:
         parser.error("no-improvement-patience must be positive")
-    for path in (args.manifest, args.classifier, args.policy):
+    for path in (args.manifest, args.classifier):
         if not path.is_file():
             raise FileNotFoundError(path)
+    if args.policy is not None and not args.policy.is_file():
+        raise FileNotFoundError(args.policy)
+    if args.policy_dir is not None and not args.policy_dir.is_dir():
+        raise FileNotFoundError(args.policy_dir)
     if not args.data_root.is_dir():
         raise FileNotFoundError(args.data_root)
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -267,7 +287,7 @@ def main() -> None:
     summary.update({
         "split": args.split, "classifier_sha256": reports[0]["classifier_sha256"],
         "manifest_sha256": reports[0]["manifest_sha256"],
-        "policy_sha256": reports[0]["policy_sha256"],
+        "policy_sha256_by_seed": {str(item["seed"]): item["policy_sha256"] for item in reports},
         "test_used_for_selection": False,
     })
     (args.output_dir / "seed_summary.json").write_text(

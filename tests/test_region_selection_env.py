@@ -248,3 +248,50 @@ def test_manifest_factory_keeps_dataset_lazy_until_reset(tmp_path):
     observation, _ = env.reset(seed=42)
     assert env._current_image.shape == (12, 14, 3)
     assert observation.shape == (224, 224, 3)
+
+
+
+class BrightRegionClassifier:
+    """Confidence increases with the proportion of bright pixels in the crop."""
+
+    def predict(self, image_rgb):
+        score = float(image_rgb.mean() / 255.0)
+        return np.asarray([score, 1.0 - score, 0, 0, 0, 0], dtype=np.float32)
+
+
+def test_stop_returns_the_best_region_visited_not_the_last_one():
+    image = np.zeros((100, 100, 3), dtype=np.uint8)
+    image[:, 50:] = 255
+    env = RegionSelectionEnv(
+        [image], BrightRegionClassifier(), initial_window_ratio=0.75,
+        move_fraction=0.20, reward_mode="confidence",
+    )
+    env.reset(seed=7)
+    env.step(int(Action.RIGHT))
+    _, _, terminated, truncated, info = env.step(int(Action.LEFT))
+    assert not terminated and not truncated
+    best_window = info["best_window_xyxy"]
+
+    _, _, terminated, truncated, info = env.step(int(Action.STOP))
+    assert terminated and not truncated
+    assert info["window_xyxy"] == best_window
+    assert info["stop_reason"] == "agent_stop"
+    assert info["best_score"] == pytest.approx(0.75, abs=0.03)
+
+
+def test_patience_stops_after_consecutive_steps_without_best_score():
+    env = make_env(no_improvement_patience=2)
+    env.reset(seed=1, options={"image_index": 0})
+    _, _, terminated, truncated, _ = env.step(int(Action.LEFT))
+    assert not terminated and not truncated
+    _, _, terminated, truncated, info = env.step(int(Action.UP))
+    assert terminated and not truncated
+    assert info["stop_reason"] == "no_improvement"
+    assert info["no_improvement_steps"] == 2
+    assert info["window_xyxy"] == info["best_window_xyxy"]
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 1.5])
+def test_no_improvement_patience_must_be_a_positive_integer(value):
+    with pytest.raises(ValueError, match="positive integer"):
+        make_env(no_improvement_patience=value)

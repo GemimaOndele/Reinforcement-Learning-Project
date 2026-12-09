@@ -1,0 +1,36 @@
+name: SceneFocus HTTPS preview receipt
+on:
+  push:
+    branches: [R4-web-app]
+    paths:
+      - 'app/**'
+      - 'scripts/remote_preview_receipt.py'
+      - '.github/workflows/scenefocus-remote-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+      - name: Await deployment of this branch revision
+        run: |
+          export EXPECTED_PREVIEW_COMMIT="$GITHUB_SHA"
+          for i in $(seq 1 4); do
+            if python scripts/remote_preview_receipt.py; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenefocus-preview-receipt
+          path: preview-receipt/

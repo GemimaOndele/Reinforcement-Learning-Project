@@ -153,6 +153,7 @@ with st.sidebar:
     else: st.info("En attente des modèles")
     st.caption(model_message)
     st.caption("Projet universitaire · Sujet 2 REINFORCE")
+    st.caption("Version : " + os.environ.get("RENDER_GIT_COMMIT", "locale")[:7])
 
 st.markdown('<div class="sf-head"><small>VISION INTELLIGENCE / SCENEFOCUS</small><h1>Intelligent Field Inspection</h1><p>Inspection visuelle assistée · classification · exploration de régions · contrôle humain</p></div>', unsafe_allow_html=True)
 st.write("")

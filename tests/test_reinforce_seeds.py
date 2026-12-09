@@ -17,7 +17,8 @@ def test_summarize_runs_reports_mean_std_and_seeds():
     assert result["seeds"] == [42, 43]
     assert result["runs"] == 2
     assert result["macro_f1"]["mean"] == pytest.approx(0.7)
-    assert result["macro_f1"]["std"] == pytest.approx(0.1)\n    assert result["mean_classifier_calls"]["mean"] == pytest.approx(5.0)
+    assert result["macro_f1"]["std"] == pytest.approx(0.1)
+    assert result["mean_classifier_calls"]["mean"] == pytest.approx(5.0)
 
 
 def test_summarize_runs_rejects_mixed_classifier_checkpoints():

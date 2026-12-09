@@ -376,13 +376,13 @@ def test_rgb_rejects_non_finite_float_pixels(pixel):
 
 def test_consecutive_no_improvement_patience_resets_when_score_recovers():
     env = make_env(no_improvement_patience=2, no_improvement_mode="consecutive")
-    env.reset(seed=1, options={"image_index": 0})
-    scores = iter([0.60, 0.55, 0.58])
+    scores = iter([0.50, 0.60, 0.55, 0.58])
     def predict_with_scores(observation):
         value = next(scores)
         return np.asarray([value, 1.0 - value, 0, 0, 0, 0], dtype=np.float32)
 
     env._predict = predict_with_scores
+    env.reset(seed=1, options={"image_index": 0})
 
     _, _, terminated, truncated, info = env.step(int(Action.LEFT))
     assert not terminated and not truncated
@@ -397,14 +397,14 @@ def test_consecutive_no_improvement_patience_resets_when_score_recovers():
 
 def test_since_best_patience_does_not_reset_on_sub_best_recovery():
     env = make_env(no_improvement_patience=2, no_improvement_mode="since_best")
-    env.reset(seed=1, options={"image_index": 0})
-    scores = iter([0.60, 0.55, 0.58])
+    scores = iter([0.50, 0.60, 0.55, 0.58])
 
     def predict_with_scores(observation):
         value = next(scores)
         return np.asarray([value, 1.0 - value, 0, 0, 0, 0], dtype=np.float32)
 
     env._predict = predict_with_scores
+    env.reset(seed=1, options={"image_index": 0})
     env.step(int(Action.LEFT))
     env.step(int(Action.RIGHT))
     _, _, terminated, truncated, info = env.step(int(Action.UP))

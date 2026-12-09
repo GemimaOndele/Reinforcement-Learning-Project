@@ -49,6 +49,8 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             raise ValueError("move_fraction must be in (0, 1]")
         if reward_mode not in {"label", "confidence"}:
             raise ValueError("reward_mode must be 'label' or 'confidence'")
+        if reward_mode == "confidence" and labels is not None:
+            raise ValueError("labels must not be supplied for validation/test reward")
         if reward_mode == "label" and labels is None:
             raise ValueError("labels are required for label-based training reward")
         if labels is not None and len(labels) != len(images):

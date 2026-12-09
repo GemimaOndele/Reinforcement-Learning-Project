@@ -1,0 +1,114 @@
+import numpy as np
+import pytest
+
+pytest.importorskip("gymnasium")
+from src.environment import Action, RegionSelectionEnv, load_images_from_class_folders
+
+
+class FixedClassifier:
+    def __init__(self, probabilities=None):
+        self.probabilities = np.asarray(
+            probabilities if probabilities is not None else [0.7, 0.06, 0.06, 0.06, 0.06, 0.06],
+            dtype=np.float32,
+        )
+
+    def predict(self, image_rgb):
+        assert image_rgb.shape == (224, 224, 3)
+        assert image_rgb.dtype == np.uint8
+        return self.probabilities
+
+
+def make_env(**kwargs):
+    images = [
+        np.full((300, 400, 3), 120, dtype=np.uint8),
+        np.full((240, 320, 3), 80, dtype=np.uint8),
+    ]
+    return RegionSelectionEnv(images, FixedClassifier(), **kwargs)
+
+
+def test_reset_observation_and_spaces_follow_contract():
+    env = make_env()
+    observation, info = env.reset(seed=42, options={"image_index": 0})
+    assert observation.shape == (224, 224, 3)
+    assert observation.dtype == np.uint8
+    assert env.observation_space.contains(observation)
+    assert env.action_space.n == 6
+    assert info["step"] == 0
+    assert "label" not in info and "labels" not in info
+
+
+def test_actions_are_clipped_to_image_boundaries():
+    env = make_env()
+    env.reset(seed=1, options={"image_index": 0})
+    for action in [Action.LEFT, Action.UP, Action.LEFT, Action.UP, Action.RIGHT, Action.DOWN]:
+        _, _, terminated, truncated, info = env.step(int(action))
+        assert not terminated and not truncated
+        x0, y0, x1, y1 = info["window_xyxy"]
+        assert 0 <= x0 < x1 <= 400
+        assert 0 <= y0 < y1 <= 300
+
+
+def test_shrink_respects_minimum_window_size():
+    env = make_env(min_window_ratio=0.25)
+    env.reset(seed=1, options={"image_index": 0})
+    for _ in range(8):
+        _, _, _, _, info = env.step(int(Action.SHRINK))
+    x0, y0, x1, y1 = info["window_xyxy"]
+    assert x1 - x0 >= 100
+    assert y1 - y0 >= 75
+
+
+def test_stop_terminates_and_uses_label_only_for_training_reward():
+    env = make_env(labels=[0, 1], reward_mode="label", terminal_bonus=0.2)
+    env.reset(seed=1, options={"image_index": 0})
+    _, reward, terminated, truncated, info = env.step(int(Action.STOP))
+    assert terminated is True and truncated is False
+    assert reward == pytest.approx(0.19)
+    assert "label" not in info
+
+
+def test_max_steps_truncates_without_terminating():
+    env = make_env(max_steps=2)
+    env.reset(seed=1, options={"image_index": 0})
+    _, _, terminated, truncated, _ = env.step(int(Action.LEFT))
+    assert not terminated and not truncated
+    _, _, terminated, truncated, _ = env.step(int(Action.UP))
+    assert not terminated and truncated
+
+
+def test_validation_reward_does_not_require_or_expose_labels():
+    env = make_env(reward_mode="confidence")
+    env.reset(seed=1, options={"image_index": 0})
+    _, reward, terminated, truncated, info = env.step(int(Action.STOP))
+    assert terminated and not truncated
+    assert np.isfinite(reward)
+    assert "label" not in info
+
+
+def test_invalid_classifier_output_is_rejected():
+    images = [np.zeros((20, 20, 3), dtype=np.uint8)]
+    env = RegionSelectionEnv(images, lambda image: [1.0, 0.0])
+    with pytest.raises(ValueError, match="six class probabilities"):
+        env.reset(seed=0)
+
+
+def test_seed_makes_sampled_image_reproducible():
+    env = make_env()
+    env.reset(seed=123)
+    first_index = env._image_index
+    env.reset(seed=123)
+    assert env._image_index == first_index
+
+
+def test_class_folder_loader_uses_stable_alphabetical_labels(tmp_path):
+    from PIL import Image
+
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    for index, name in enumerate(names):
+        folder = tmp_path / name
+        folder.mkdir()
+        Image.fromarray(np.full((8, 9, 3), index, dtype=np.uint8)).save(folder / "sample.png")
+    images, labels = load_images_from_class_folders(tmp_path)
+    assert len(images) == 6
+    assert labels.tolist() == list(range(6))
+    assert all(image.shape == (8, 9, 3) for image in images)

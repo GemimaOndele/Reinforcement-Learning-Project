@@ -20,7 +20,6 @@ def create_env_from_manifest(
     split="train",
     classifier=None,
     reward_mode=None,
-    seed=42,
     **env_kwargs,
 ):
     """Construit l'environnement à partir du CSV produit par R2.
@@ -34,10 +33,6 @@ def create_env_from_manifest(
     reward_mode = expected_reward if reward_mode is None else reward_mode
     if split != "train" and reward_mode == "label":
         raise ValueError("validation/test must not use label-based rewards")
-    if reward_mode == "confidence" and split == "train":
-        # Explicitly allowed for debugging, but no labels are passed to env.
-        pass
-
     root = Path(data_root).expanduser()
     manifest = Path(manifest_path).expanduser()
     if not manifest.is_file():

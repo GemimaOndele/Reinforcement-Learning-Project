@@ -1,0 +1,268 @@
+"""SceneFocus AI — web application (Streamlit)."""
+from __future__ import annotations
+import io
+import json
+import os
+import sys
+from pathlib import Path
+from datetime import datetime, timezone
+import pandas as pd
+import streamlit as st
+from PIL import Image, UnidentifiedImageError
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.scenefocus.inference import (CLASSES, InferenceService, decode_image,
+    annotate, flag_result, perturb, sha256_file)
+
+st.set_page_config(page_title="SceneFocus AI", page_icon="🔎", layout="wide")
+st.markdown("""<style>
+.stApp {background:#0b1524;color:#e3edf6}
+[data-testid="stSidebar"] {background:#132235}
+[data-testid="stMetric"] {background:#15263a;border:1px solid #26435a;border-radius:12px;padding:14px}
+h1,h2,h3 {letter-spacing:-.025em}
+.sf-head {padding:22px;border:1px solid #25465b;border-radius:14px;background:linear-gradient(110deg,#142c40,#102235)}
+.sf-head p {color:#b6c8d6;margin:0}
+.sf-head small {color:#54d9c0;font-weight:700;letter-spacing:.13em}
+</style>""", unsafe_allow_html=True)
+
+CNN = Path(os.environ.get("SCENEFOCUS_CNN", str(ROOT / "outputs/resnet18_best.pt")))
+POLICY = Path(os.environ.get("SCENEFOCUS_POLICY", str(ROOT / "results/reinforce/seed42/best_reinforce_checkpoint.pt")))
+REPORT = Path(os.environ.get("SCENEFOCUS_SELECTION", str(POLICY.parent / "validation_selection.json")))
+RESULTS = Path(os.environ.get("SCENEFOCUS_RESULTS", str(ROOT / "results")))
+st.session_state.setdefault("history", [])
+st.session_state.setdefault("last", None)
+st.session_state.setdefault("robustness", None)
+
+@st.cache_resource
+def load_service(cnn, policy, cnn_stamp, policy_stamp):
+    return InferenceService.from_paths(cnn, policy)
+
+@st.cache_data
+def digest(path, stamp):
+    return sha256_file(path)
+
+def stamp(p):
+    stat = p.stat()
+    return (stat.st_size, stat.st_mtime_ns)
+
+def model_state():
+    if not CNN.is_file():
+        return "absent", "Checkpoint CNN manquant."
+    if not POLICY.is_file() or not REPORT.is_file():
+        return "cnn", "CNN disponible ; politique ou preuve de sélection manquante."
+    try:
+        meta = json.loads(REPORT.read_text(encoding="utf-8"))
+        if meta.get("test_used_for_selection") is not False:
+            raise ValueError("Protocole de sélection non confirmé.")
+        if meta.get("classifier_sha256") != digest(str(CNN), stamp(CNN)):
+            raise ValueError("Le CNN ne correspond pas au CNN utilisé pendant l'entraînement RL.")
+        if meta.get("selected_policy_sha256") != digest(str(POLICY), stamp(POLICY)):
+            raise ValueError("L'empreinte du checkpoint REINFORCE diffère.")
+    except (OSError, ValueError, TypeError) as exc:
+        return "cnn", f"Politique bloquée : {exc}"
+    return "full", "Les empreintes CNN et REINFORCE correspondent au rapport de sélection."
+
+mode, model_message = model_state()
+def service():
+    p = str(POLICY) if mode == "full" else None
+    return load_service(str(CNN), p, stamp(CNN), stamp(POLICY) if p else None)
+
+def read_upload(file):
+    return decode_image(file.getvalue())
+
+def add_record(name, image, result, threshold, expected):
+    reasons = flag_result(result, threshold, expected)
+    row = {"date_utc": datetime.now(timezone.utc).isoformat(),
+           "image": Path(name).name, "width": image.width, "height": image.height,
+           "expected": expected, "threshold": threshold, "baseline": result["baseline"]["label"],
+           "baseline_confidence": result["baseline"]["confidence"],
+           "focused": result["focused"]["label"] if result["focused"] else None,
+           "focused_confidence": result["focused"]["confidence"] if result["focused"] else None,
+           "steps": result["steps"], "stop_reason": result["stop_reason"],
+           "baseline_ms": result["baseline_ms"], "focused_ms": result.get("focused_ms"),
+           "review": bool(reasons), "reasons": "; ".join(reasons),
+           **result["provenance"]}
+    st.session_state.history.append(row)
+    return reasons
+
+def show_result(image, result, reasons):
+    first, second = st.columns(2)
+    with first:
+        st.subheader("CNN · image entière")
+        st.image(image, use_container_width=True)
+        st.metric(result["baseline"]["label"], f'{result["baseline"]["confidence"]:.1%}')
+        st.caption(f'Inférence CNN : {result["baseline_ms"]:.1f} ms')
+    with second:
+        st.subheader("CNN + REINFORCE")
+        if result["focused"] is None:
+            st.info("Politique indisponible : aucune prédiction REINFORCE affichée.")
+        else:
+            st.image(annotate(image, result["final_window"]), use_container_width=True)
+            st.metric(result["focused"]["label"], f'{result["focused"]["confidence"]:.1%}')
+            st.caption(f'{result["steps"]} actions · {result["stop_reason"]} · {result["focused_ms"]:.1f} ms')
+    if reasons:
+        st.warning("Contrôle humain conseillé : " + " ; ".join(reasons))
+    else:
+        st.info("Aucune alerte selon les critères configurés ; cela ne prouve pas l'exactitude.")
+    probs = {"CNN": result["baseline"]["probabilities"]}
+    if result["focused"]:
+        probs["CNN + REINFORCE"] = result["focused"]["probabilities"]
+    st.subheader("Probabilités par classe")
+    st.bar_chart(pd.DataFrame(probs).reindex(CLASSES))
+    if result["trajectory"]:
+        st.subheader("Trajectoire de l'agent")
+        index = st.select_slider("Étape visitée", options=list(range(len(result["trajectory"]))),
+                                 value=len(result["trajectory"])-1)
+        item = result["trajectory"][index]
+        a,b = st.columns(2)
+        with a:
+            st.image(annotate(image, item["window_xyxy"], "#ffbf56"), caption=item["action"],
+                     use_container_width=True)
+        with b:
+            st.image(image.crop(tuple(result["final_window"])), caption="ROI finale retenue",
+                     use_container_width=True)
+        st.dataframe(pd.DataFrame(result["trajectory"]), use_container_width=True, hide_index=True)
+    st.caption("La confiance du modèle n'est pas une mesure d'exactitude. Aucun label ne guide l'agent.")
+    st.download_button("Exporter cette analyse (JSON)", json.dumps(result, indent=2, ensure_ascii=False),
+                       "scenefocus-analysis.json", "application/json")
+
+with st.sidebar:
+    st.title("SceneFocus AI")
+    st.caption("INTELLIGENT FIELD INSPECTION")
+    page = st.radio("Navigation", ["Vue générale", "Analyse d'images", "Robustesse", "Laboratoire", "Historique", "Configuration"])
+    st.divider()
+    if mode == "full": st.success("Moteurs vérifiés par empreintes")
+    elif mode == "cnn": st.warning("Mode CNN uniquement")
+    else: st.info("En attente des modèles")
+    st.caption(model_message)
+    st.caption("Projet universitaire · Sujet 2 REINFORCE")
+
+st.markdown('<div class="sf-head"><small>VISION INTELLIGENCE / SCENEFOCUS</small><h1>Intelligent Field Inspection</h1><p>Inspection visuelle assistée · classification · exploration de régions · contrôle humain</p></div>', unsafe_allow_html=True)
+st.write("")
+if page == "Vue générale":
+    h = st.session_state.history
+    a,b,c,d = st.columns(4)
+    a.metric("Analyses de session", len(h))
+    b.metric("À vérifier", sum(x["review"] for x in h))
+    c.metric("Classes reconnues", len(CLASSES))
+    d.metric("Moteurs disponibles", {"absent":"0/2","cnn":"1/2","full":"2/2"}[mode])
+    st.subheader("Flux d'inspection")
+    st.markdown("**Importer → CNN image entière → REINFORCE → Comparer → Exporter**")
+    st.info("L'application trie six catégories de scènes ; elle ne détecte pas les dommages, défauts matériels ou risques physiques.")
+    st.write("Classes :", ", ".join(CLASSES))
+    if h:
+        st.dataframe(pd.DataFrame(h).tail(10), hide_index=True, use_container_width=True)
+    else:
+        st.caption("Aucune analyse réalisée dans cette session.")
+elif page == "Analyse d'images":
+    st.subheader("Nouvelle inspection")
+    files = st.file_uploader("Photos JPEG, PNG ou WebP (15 Mo par fichier)",
+                             type=["jpg","jpeg","png","webp"], accept_multiple_files=True)
+    a,b,c = st.columns(3)
+    threshold = a.slider("Seuil de revue", 0.0, 1.0, .60, .05)
+    expected = b.selectbox("Scène attendue (facultatif)", ["Non renseignée", *CLASSES])
+    steps = c.slider("Budget d'actions", 1, 10, 10)
+    expected = None if expected == "Non renseignée" else expected
+    if files:
+        try:
+            st.image(read_upload(files[0]), caption=files[0].name, width=320)
+        except (ValueError, OSError, Image.DecompressionBombError) as exc:
+            st.warning(str(exc))
+    if st.button("Analyser les photos", type="primary", disabled=not files or mode=="absent"):
+        if len(files) > 20:
+            st.error("Maximum 20 photos par analyse.")
+        else:
+            try:
+                engine = service()
+                for file in files:
+                    try:
+                        image = read_upload(file)
+                        result = engine.analyze(image, max_steps=steps)
+                        reasons = add_record(file.name, image, result, threshold, expected)
+                        st.session_state.last = (image, result, reasons)
+                    except (ValueError, OSError, RuntimeError) as exc:
+                        st.error(f"{file.name} : {exc}")
+            except Exception as exc:
+                st.error(f"Chargement des modèles impossible : {exc}")
+    if st.session_state.last:
+        st.caption("Dernière analyse réussie de la session")
+        show_result(*st.session_state.last)
+elif page == "Robustesse":
+    st.subheader("Laboratoire de perturbations")
+    file = st.file_uploader("Image de référence", type=["jpg","jpeg","png","webp"], key="robust_file")
+    kind = st.selectbox("Perturbation", ["Flou","Bruit","Luminosité réduite","Occultation"])
+    severity = st.slider("Intensité",1,5,2)
+    if file:
+        try:
+            original = read_upload(file)
+            changed = perturb(original, kind, severity)
+            a,b = st.columns(2)
+            a.image(original, caption="Original", use_container_width=True)
+            b.image(changed, caption=f"{kind} · {severity}/5", use_container_width=True)
+            if st.button("Comparer les prédictions", disabled=mode=="absent"):
+                engine = service()
+                st.session_state.robustness = (kind,severity,engine.analyze(original),engine.analyze(changed))
+        except Exception as exc:
+            st.error(str(exc))
+    if st.session_state.robustness:
+        k,s,original,changed = st.session_state.robustness
+        st.caption(f"Dernière comparaison réussie : {k} · {s}/5")
+        rows = []
+        for method in ("baseline","focused"):
+            if original[method] and changed[method]:
+                rows.append({"méthode": method, "original":original[method]["label"],
+                             "perturbé":changed[method]["label"],
+                             "confiance originale":original[method]["confidence"],
+                             "confiance perturbée":changed[method]["confidence"]})
+        st.dataframe(rows, hide_index=True, use_container_width=True)
+        st.caption("Comparaison illustrative sur une image, pas un score global de robustesse.")
+elif page == "Laboratoire":
+    st.subheader("Résultats expérimentaux")
+    runs = sorted(RESULTS.glob("reinforce/*/run_config.json"))
+    if not runs:
+        st.info("Aucun run scientifique importé. Les graphiques s'afficheront à partir des fichiers réels.")
+    else:
+        cfg = st.selectbox("Run", runs, format_func=lambda p: p.parent.name)
+        st.json(json.loads(cfg.read_text(encoding="utf-8")))
+        csv_path = cfg.parent / "train_metrics.csv"
+        if csv_path.is_file():
+            df = pd.read_csv(csv_path)
+            if {"episode","reward"}.issubset(df.columns):
+                df["reward_lissée"] = df["reward"].rolling(20,min_periods=1).mean()
+                st.line_chart(df.set_index("episode")[["reward","reward_lissée"]])
+            st.dataframe(df.tail(50), hide_index=True)
+        selection = cfg.parent / "validation_selection.json"
+        if selection.is_file():
+            st.json(json.loads(selection.read_text(encoding="utf-8")))
+    test = ROOT / "outputs/test_metrics.json"
+    if test.is_file():
+        st.subheader("CNN — test officiel")
+        data = json.loads(test.read_text(encoding="utf-8"))
+        st.json(data)
+elif page == "Historique":
+    st.subheader("Historique de session")
+    df = pd.DataFrame(st.session_state.history)
+    if df.empty:
+        st.info("Aucune analyse.")
+    else:
+        only = st.toggle("Uniquement les analyses à vérifier")
+        shown = df[df["review"]] if only else df
+        st.dataframe(shown, hide_index=True, use_container_width=True)
+        st.download_button("Exporter le CSV", shown.to_csv(index=False).encode("utf-8-sig"),
+                           "scenefocus-inspections.csv","text/csv")
+        st.caption("L'historique contient des métadonnées, pas les photographies. Il est limité à la session.")
+        if st.button("Effacer l'historique de session"):
+            st.session_state.history = []
+            st.session_state.last = None
+            st.session_state.robustness = None
+            st.rerun()
+else:
+    st.subheader("Configuration et traçabilité")
+    st.write(model_message)
+    st.dataframe([{"artifact":"CNN","file":CNN.name,"present":CNN.is_file()},
+                  {"artifact":"REINFORCE","file":POLICY.name,"present":POLICY.is_file()},
+                  {"artifact":"Rapport de sélection","file":REPORT.name,"present":REPORT.is_file()}],
+                 hide_index=True)
+    st.markdown("Les checkpoints sont fournis par l'équipe au déploiement. Aucun chargement de poids arbitraires via l'interface.")
+    st.markdown("**Limites :** six classes, données Intel, modèle non calibré par défaut, revue humaine nécessaire. L'application n'est pas un dispositif de sécurité.")

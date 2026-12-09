@@ -276,3 +276,32 @@ def test_normalized_float_crop_is_not_rescaled():
     from src.agents.reinforce import _to_chw_float
     obs = np.ones((224, 224, 3), dtype=np.float32)
     assert torch.equal(_to_chw_float(obs), torch.ones((3, 224, 224)))
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"learning_rate": float("nan")},
+    {"learning_rate": float("inf")},
+    {"gamma": float("nan")},
+    {"gamma": float("inf")},
+])
+def test_reinforce_config_rejects_non_finite_hyperparameters(kwargs):
+    with pytest.raises(ValueError):
+        ReinforceConfig(**kwargs)
+
+
+@pytest.mark.parametrize("rewards", [[float("nan")], [float("inf")], [-float("inf")]])
+def test_discounted_returns_rejects_non_finite_rewards(rewards):
+    with pytest.raises(ValueError):
+        discounted_returns(rewards, 0.99)
+
+
+def test_trajectory_rejects_non_finite_rewards():
+    with pytest.raises(ValueError, match="valeurs finies"):
+        Trajectory([np.zeros((224, 224, 3), dtype=np.uint8)], [0], [float("nan")])
+
+
+def test_trajectory_rejects_negative_or_non_integer_actions():
+    observation = np.zeros((224, 224, 3), dtype=np.uint8)
+    for action in (-1, 1.5):
+        with pytest.raises(ValueError, match="entiers"):
+            Trajectory([observation], [action], [0.0])

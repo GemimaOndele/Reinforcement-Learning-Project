@@ -68,3 +68,26 @@ Le fichier validation_selection.json contient les métriques par candidat, les i
 
 La CI R1 integration smoke teste les sources réelles R2/R3 épinglées sans les fusionner : elle emploie des images synthétiques et un ResNet18 non entraîné pour vérifier le câblage, pas pour établir une accuracy scientifique. Le test standard R1 seul ignore ce test inter-branches si les modules R2/R3 sont absents. Aucune mesure Intel réelle n'est disponible tant que le checkpoint d'Aminata et l'exécution GPU ne sont pas fournis. Les doublons par contenu doivent être contrôlés en R2 ; le lanceur vérifie les chemins distincts, pas les empreintes des images.
 
+
+
+## Balayage RL-06 : taux d'apprentissage, gamma et reward
+
+Le script `scripts/sweep_reinforce.py` automatise le balayage contrôlé des hyperparamètres. Chaque configuration est entraînée sur train, sélectionnée par macro-F1 sur validation, puis répétée sur plusieurs seeds. Les variantes de reward sont `label` (récompense supervisée, train uniquement) et `confidence` (signal sans labels, ablation). Les labels de validation restent uniquement utilisés hors politique pour les métriques.
+
+Exemple de grille courte pour commencer :
+
+```bash
+python scripts/sweep_reinforce.py \
+  --data-root data/intel \
+  --manifest outputs/data_manifest.csv \
+  --classifier outputs/resnet18_best.pt \
+  --output-root results/reinforce/sweep_01 \
+  --learning-rates 0.0001,0.00005 \
+  --gammas 0.95,0.99 \
+  --reward-modes label,confidence \
+  --seeds 42,43,44 --episodes 1000 --device auto
+```
+
+Le script conserve un dossier complet par run (checkpoints, `run_config.json`, CSV, rapports et courbes de convergence), puis produit `sweep_summary.csv`, `sweep_summary.json` et `sweep_macro_f1.png` avec moyenne et écart-type par configuration. Une configuration doit être comparée sur les mêmes seeds, le même manifeste, le même checkpoint CNN et le même sous-ensemble de validation. Ne pas utiliser le test officiel pour régler ces hyperparamètres.
+
+La grille par défaut représente 2 taux d'apprentissage × 2 gammas × 2 rewards × 3 seeds, soit 24 entraînements ; réduire la grille ou le nombre d'épisodes pour un premier essai GPU. Les tests de CI valident le code du balayage sur des données synthétiques ; ils ne constituent pas des résultats expérimentaux Intel.

@@ -116,3 +116,45 @@ Ces commandes exigent les données Intel préparées, le checkpoint ResNet18 R2 
 ### Métriques d'un épisode
 
 `summarize_trajectory(info["trajectory"], stop_reason=info["stop_reason"])` retourne le nombre d'actions, les inférences classificateur (une au reset + une par action), la fréquence de chaque action et les scores. `summarize_episode_metrics([...])` agrège ensuite le nombre moyen d'actions/inférences, leur écart-type et les raisons d'arrêt. Ces fonctions sont indépendantes de l'agent et peuvent être appelées par le runner REINFORCE après chaque épisode.
+
+
+## Comparaison expérimentale des régions (CNN seul / contrôles / REINFORCE)
+
+Le script `scripts/evaluate_region_selection.py` compare, sur exactement les mêmes images et avec le même checkpoint ResNet18 :
+
+- `full_image` : CNN sur l'image complète ;
+- `center_crop` : CNN sur une fenêtre centrale de même ratio que celle de l'environnement ;
+- `random_crop` : CNN sur une fenêtre aléatoire reproductible de même taille ;
+- `reinforce` : politique REINFORCE, avec la meilleure fenêtre rencontrée pendant l'épisode.
+
+Il calcule accuracy, précision macro, rappel macro, F1 macro, matrice de confusion, temps moyen, nombre moyen d'appels CNN et nombre moyen d'actions. La récompense cumulée est rapportée pour REINFORCE uniquement. Pour chaque épisode, le JSON conserve la trajectoire, la fenêtre finale, les probabilités et la raison d'arrêt. Le script recalcule également les probabilités de la fenêtre sélectionnée et vérifie qu'elles correspondent à celles mémorisées par l'environnement ; cet appel supplémentaire est signalé séparément comme audit et n'est pas compté dans le coût d'inférence de la politique.
+
+Après avoir produit les checkpoints REINFORCE avec `scripts/run_reinforce_seeds.py`, lancer l'évaluation multi-seeds sur validation avec les politiques propres à chaque seed :
+
+```bash
+python scripts/evaluate_region_selection.py \
+  --data-root /chemin/vers/intel-image-classification \
+  --manifest outputs/data_manifest.csv \
+  --classifier outputs/resnet18_best.pt \
+  --policy-dir outputs/reinforce_multiseed \
+  --split validation --seeds 42,43,44 \
+  --max-steps 10 --window-ratio 0.8 \
+  --output-dir outputs/roi_evaluation_validation
+```
+
+Le dossier `--policy-dir` doit contenir `seed_42/best_reinforce_checkpoint.pt`, `seed_43/...`, etc. Il peut être remplacé par `--policy chemin/vers/un_checkpoint.pt` si une seule politique doit être évaluée avec plusieurs seeds de contrôle. Ajouter `--stochastic-policy` pour évaluer la politique en échantillonnant ses actions ; le mode par défaut est déterministe.
+
+Une fois la configuration figée sur validation, évaluer le test officiel sans réglage supplémentaire :
+
+```bash
+python scripts/evaluate_region_selection.py \
+  --data-root /chemin/vers/intel-image-classification \
+  --manifest outputs/data_manifest.csv \
+  --classifier outputs/resnet18_best.pt \
+  --policy-dir outputs/reinforce_multiseed \
+  --split test --seeds 42,43,44 \
+  --max-steps 10 --window-ratio 0.8 \
+  --output-dir outputs/roi_evaluation_test
+```
+
+Chaque seed produit `evaluation_seed_<N>.json`; l'agrégat `seed_summary.json` contient moyenne et écart-type. Les empreintes SHA-256 du manifeste, du classificateur et de chaque politique identifient les artefacts exacts. Le split test ne doit jamais servir à choisir le checkpoint, les hyperparamètres ou la stratégie d'arrêt. Les temps dépendent du matériel et doivent être rapportés avec son identification. Les images et checkpoints restent locaux et ne doivent pas être commités.

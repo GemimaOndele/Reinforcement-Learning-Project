@@ -11,3 +11,4 @@ matplotlib
 streamlit
 pyyaml
 pytest
+psycopg[binary]

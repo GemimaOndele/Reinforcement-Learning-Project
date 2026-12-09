@@ -1,0 +1,46 @@
+name: SceneFocus integrated candidate
+on:
+  push:
+    branches: [integration-candidate]
+permissions:
+  contents: read
+jobs:
+  all-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: test_history
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test_user -d test_history"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt
+      - name: Test all integrated sources (no branch overlays)
+        env:
+          SCENEFOCUS_TEST_DATABASE_URL: postgresql://test_user:local_ci_only@localhost:5432/test_history
+        run: |
+          python -m pytest -q -rs
+          python -m pip freeze > integrated-environment.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-environment
+          path: integrated-environment.txt

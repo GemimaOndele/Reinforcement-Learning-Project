@@ -1,0 +1,43 @@
+# R2 — Dataset et classificateur CNN
+
+Ce pipeline prépare Intel Image Classification et fournit un classificateur commun aux agents RL. Aucun résultat n'est inventé : les métriques sont produites après une exécution réelle.
+
+## Données
+
+Télécharger Intel Image Classification depuis Kaggle et décompresser l'archive. Le script accepte les deux structures courantes : `seg_train/<classe>/...` et `seg_train/seg_train/<classe>/...` (même chose pour `seg_test`). Le dossier `seg_pred` est non étiqueté et n'est pas utilisé pour l'entraînement ou le test.
+
+```bash
+python -m pip install -r requirements.txt
+python -m src.data.eda --data-root /chemin/vers/intel-image-classification
+python -m src.data.prepare_dataset --data-root /chemin/vers/intel-image-classification --seed 42
+```
+
+Le manifeste `outputs/data_manifest.csv` référence les images sans les copier. `seg_train` est séparé de manière stratifiée (80 % train, 20 % validation). `seg_test` reste intact.
+
+## Entraînement et évaluation
+
+```bash
+python scripts/train_classifier.py --data-root /chemin/vers/intel-image-classification --manifest outputs/data_manifest.csv --epochs 10 --batch-size 32
+python scripts/evaluate_classifier.py --data-root /chemin/vers/intel-image-classification --manifest outputs/data_manifest.csv --checkpoint outputs/resnet18_best.pt
+```
+
+ResNet18 pré-entraîné ImageNet est adapté à six classes. Le meilleur checkpoint est sélectionné selon l'accuracy de validation. Les poids pré-entraînés peuvent nécessiter un téléchargement initial ; `--no-pretrained` permet de démarrer sans ces poids. L'évaluation produit accuracy, F1 macro, rapport par classe et matrice de confusion sur le test officiel uniquement.
+
+## API partagée avec R1/R3/R4
+
+```python
+from PIL import Image
+from src.models.classifier import SceneClassifier
+classifier = SceneClassifier("outputs/resnet18_best.pt")
+probabilities = classifier.predict(Image.open("photo.jpg").convert("RGB"))
+label, score = classifier.predict_top1(Image.open("photo.jpg"))
+```
+
+Entrée : image PIL ou tableau NumPy RGB. Sortie : dictionnaire de probabilités sur les six classes. Prétraitement : RGB, 224 × 224, normalisation ImageNet (mean [0.485, 0.456, 0.406], std [0.229, 0.224, 0.225]). L'API ne reçoit jamais le label réel : celui-ci ne doit pas guider la politique lors de l'évaluation.
+
+## Tests
+
+```bash
+python -m pytest -q
+python -m compileall -q src scripts tests
+```

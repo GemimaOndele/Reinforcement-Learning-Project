@@ -10,7 +10,7 @@ Cette implémentation suit docs/INTERFACES.md : observation RGB uint8, 224×224�
 - src/training/reinforce.py : collecte d'épisodes, entraînement par lots on-policy avec callback de validation, et évaluation déterministe sans mise à jour.
 - scripts/train_reinforce.py : runner reproductible avec validation périodique, CSV et sauvegarde du meilleur checkpoint.
 - scripts/plot_reinforce.py : courbes d'entraînement, récompense de validation et taux d'action STOP à partir des métriques CSV.
-- tests/test_reinforce.py : 16 fonctions de test (19 cas avec paramétrage) couvrant les retours, les hyperparamètres, les actions, la mise à jour, la sauvegarde, la collecte Gymnasium (terminated/truncated), les lots, l'évaluation déterministe, les longueurs variables, le callback, le runner complet et les moyennes glissantes.
+- tests/test_reinforce.py : 17 fonctions de test (20 cas avec paramétrage) couvrant les retours, les hyperparamètres, les actions, la mise à jour, la sauvegarde, la collecte Gymnasium (terminated/truncated), les lots, l'évaluation déterministe, les longueurs variables, le callback, le runner complet et les moyennes glissantes.
 
 La politique échantillonne une action pendant l'entraînement. Pour une évaluation reproductible sans mise à jour des poids, utiliser `evaluate_reinforce(env, agent, episodes=..., seed=...)` depuis `src.training` ; la fonction utilise `deterministic=True` et renvoie des journaux `EpisodeLog`.
 

@@ -112,3 +112,14 @@ def test_class_folder_loader_uses_stable_alphabetical_labels(tmp_path):
     assert len(images) == 6
     assert labels.tolist() == list(range(6))
     assert all(image.shape == (8, 9, 3) for image in images)
+
+
+def test_validation_rejects_ground_truth_labels():
+    with pytest.raises(ValueError, match="must not be supplied"):
+        make_env(labels=[0, 1], reward_mode="confidence")
+
+
+def test_environment_passes_gymnasium_checker():
+    from gymnasium.utils.env_checker import check_env
+
+    check_env(make_env(), skip_render_check=True)

@@ -295,3 +295,48 @@ def test_patience_stops_after_consecutive_steps_without_best_score():
 def test_no_improvement_patience_must_be_a_positive_integer(value):
     with pytest.raises(ValueError, match="positive integer"):
         make_env(no_improvement_patience=value)
+
+
+
+@pytest.mark.parametrize("unsafe_path", ["../outside.png", "/tmp/outside.png"])
+def test_manifest_factory_rejects_paths_outside_dataset_root(tmp_path, unsafe_path):
+    import csv
+    from src.environment import create_env_from_manifest
+
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    manifest = tmp_path / "manifest.csv"
+    with manifest.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split"])
+        writer.writeheader()
+        for index, name in enumerate(names):
+            writer.writerow({
+                "filepath": unsafe_path if index == 0 else f"{name}.png",
+                "label": name,
+                "split": "validation",
+            })
+
+    with pytest.raises(ValueError, match="safe relative path"):
+        create_env_from_manifest(
+            tmp_path, manifest, classifier=FixedClassifier(), split="validation"
+        )
+
+
+def test_manifest_factory_rejects_duplicate_image_paths(tmp_path):
+    import csv
+    from PIL import Image
+    from src.environment import create_env_from_manifest
+
+    image_path = tmp_path / "same.png"
+    Image.fromarray(np.zeros((12, 14, 3), dtype=np.uint8)).save(image_path)
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    manifest = tmp_path / "manifest.csv"
+    with manifest.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split"])
+        writer.writeheader()
+        for name in names:
+            writer.writerow({"filepath": "same.png", "label": name, "split": "validation"})
+
+    with pytest.raises(ValueError, match="duplicate filepath"):
+        create_env_from_manifest(
+            tmp_path, manifest, classifier=FixedClassifier(), split="validation"
+        )

@@ -50,3 +50,21 @@ et le même ensemble de validation/test. Les métriques de classification doiven
 - Les chemins des splits Intel train/validation.
 - La définition de récompense validée par l'équipe.
 - Les budgets d'interaction et les seeds des expériences.
+
+
+## Lanceur Intel intégré (R1/R2/R3)
+
+Les interfaces existantes de la PR #35 (R2, commit 101323d) et de R3 (commit f2dcf37) sont maintenant raccordées par `scripts/run_reinforce_intel.py`. Après revue et intégration des trois contributions, placer le manifeste et le CNN figé dans les chemins indiqués. Depuis la racine du dépôt intégré :
+
+```bash
+python scripts/run_reinforce_intel.py --data-root data/intel --manifest outputs/data_manifest.csv --classifier outputs/resnet18_best.pt --output-dir results/reinforce/seed42 --preflight
+python scripts/run_reinforce_intel.py --data-root data/intel --manifest outputs/data_manifest.csv --classifier outputs/resnet18_best.pt --output-dir results/reinforce/seed42 --seed 42 --episodes 1000 --device auto
+python scripts/plot_reinforce.py --run-dir results/reinforce/seed42
+```
+
+Adapter les chemins au stockage Colab. Le précontrôle vérifie les classes, les splits, la lecture du modèle, l'observation RGB et les six actions, STOP et l'isolation des labels. Le run réel sélectionne le checkpoint par macro-F1 sur un sous-ensemble fixe stratifié de validation (300 images par défaut ; 0 pour la validation complète). Départage par accuracy puis nombre moyen de pas, puis premier candidat. Le candidat choisi est ensuite évalué sur la validation entière. Les labels de validation restent hors environnement et hors politique ; aucune image du test officiel n'est décodée ni utilisée par ce lanceur pour choisir le modèle. La comparaison finale sur test reste du ressort de R4.
+
+Le fichier validation_selection.json contient les métriques par candidat, les indices de validation utilisés, le résultat de validation complète, les SHA-256 du manifeste et des checkpoints CNN/politique, le commit, le matériel et la durée du runner. Le fichier best_reinforce_checkpoint.pt est la politique sélectionnée. Refaire sur seeds 43 et 44 dans des dossiers distincts après validation du premier run et selon le budget GPU. Le budget 1000 épisodes est un point de départ, pas une preuve de convergence.
+
+La CI R1 integration smoke teste les sources réelles R2/R3 épinglées sans les fusionner : elle emploie des images synthétiques et un ResNet18 non entraîné pour vérifier le câblage, pas pour établir une accuracy scientifique. Le test standard R1 seul ignore ce test inter-branches si les modules R2/R3 sont absents. Aucune mesure Intel réelle n'est disponible tant que le checkpoint d'Aminata et l'exécution GPU ne sont pas fournis. Les doublons par contenu doivent être contrôlés en R2 ; le lanceur vérifie les chemins distincts, pas les empreintes des images.
+

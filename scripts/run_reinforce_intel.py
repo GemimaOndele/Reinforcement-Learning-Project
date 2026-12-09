@@ -123,12 +123,18 @@ def main():
     parser.add_argument("--validation-limit", type=int, default=300,
                         help="Fixed stratified candidate selection subset; 0 means all validation.")
     parser.add_argument("--max-steps", type=int, default=10)
+    parser.add_argument("--learning-rate", type=float, default=1e-4)
+    parser.add_argument("--gamma", type=float, default=0.99)
+    parser.add_argument("--train-reward-mode", choices=("label", "confidence"), default="label",
+                        help="Reward utilisée sur train ; confidence est une ablation sans labels.")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--preflight", action="store_true")
     args = parser.parse_args()
     if min(args.episodes, args.batch_size, args.eval_episodes,
            args.eval_every_updates, args.max_steps) < 1 or args.validation_limit < 0:
         parser.error("Invalid experiment budget")
+    if args.learning_rate <= 0 or not 0.0 <= args.gamma <= 1.0:
+        parser.error("learning-rate must be > 0 and gamma must be in [0, 1]")
     if args.device == "auto":
         args.device = "cuda" if torch.cuda.is_available() else "cpu"
     if args.device.startswith("cuda") and not torch.cuda.is_available():
@@ -146,7 +152,8 @@ def main():
                   manifest_path=str(args.manifest.resolve()),
                   checkpoint_path=str(args.classifier.resolve()),
                   max_steps=args.max_steps)
-    train = create_env_from_manifest(**common, split="train", classifier=classifier)
+    train = create_env_from_manifest(**common, split="train", classifier=classifier,
+                                      reward_mode=args.train_reward_mode)
     validation = create_env_from_manifest(**common, split="validation", classifier=classifier)
     try:
         for env in (train, validation):
@@ -158,7 +165,11 @@ def main():
             _, _, terminated, truncated, _ = env.step(5)
             if not terminated or truncated:
                 raise ValueError("STOP semantics mismatch")
-        if train.reward_mode != "label" or validation.reward_mode != "confidence" or validation.labels is not None:
+        if (train.reward_mode != args.train_reward_mode
+                or validation.reward_mode != "confidence"
+                or validation.labels is not None
+                or (train.reward_mode == "label" and train.labels is None)
+                or (train.reward_mode == "confidence" and train.labels is not None)):
             raise ValueError("Training/validation reward isolation violated")
         print("R1/R2/R3 preflight OK:", {k: len(v) for k,v in splits.items()},
               "device:", args.device, flush=True)
@@ -179,9 +190,11 @@ def main():
     factory = "scripts.run_reinforce_intel:create_intel_env"
     cmd = [sys.executable, str(ROOT / "scripts/train_reinforce.py"),
            "--train-env-factory", factory, "--eval-env-factory", factory,
-           "--train-env-kwargs", json.dumps(dict(common, split="train", classifier_device=args.device)),
+           "--train-env-kwargs", json.dumps(dict(common, split="train", classifier_device=args.device,
+                                                   reward_mode=args.train_reward_mode)),
            "--eval-env-kwargs", json.dumps(dict(common, split="validation", classifier_device=args.device)),
            "--episodes", str(args.episodes), "--batch-size", str(args.batch_size),
+           "--learning-rate", str(args.learning_rate), "--gamma", str(args.gamma),
            "--eval-episodes", str(args.eval_episodes),
            "--eval-every-updates", str(args.eval_every_updates),
            "--seed", str(args.seed), "--device", args.device,
@@ -219,6 +232,8 @@ def main():
     except (OSError, subprocess.SubprocessError):
         commit = None
     report = {"seed": args.seed, "commit": commit, "device": args.device,
+              "learning_rate": args.learning_rate, "gamma": args.gamma,
+              "train_reward_mode": args.train_reward_mode,
               "gpu": torch.cuda.get_device_name(torch.device(args.device)) if args.device.startswith("cuda") else None,
               "torch_version": str(torch.__version__), "training_seconds": train_seconds,
               "classifier_sha256": sha256(args.classifier), "manifest_sha256": sha256(args.manifest),

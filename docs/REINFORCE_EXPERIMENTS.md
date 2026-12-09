@@ -38,8 +38,7 @@ L'option `--validation-reward-is-label-free` réactive la sélection automatique
 python scripts/plot_reinforce.py --run-dir results/reinforce/run_01 --window 20
 ```
 
-Les courbes de récompense d'entraînement et de validation ainsi que le taux d'action STOP sont générés uniquement à partir des CSV d'un run réel. La courbe de validation suit la récompense moyenne des checkpoints et son écart-type, pas les épisodes d'évaluation individuels. Le runner
-ne fabrique aucune métrique. Pour comparer le CNN seul et CNN + REINFORCE,
+Les courbes de récompense d'entraînement et de taux d'action STOP sont générées à partir des CSV d'un run réel. La courbe de récompense de validation est facultative et n'est produite que lorsque `--validation-reward-is-label-free` a été activé. Le runner ne fabrique aucune métrique. Pour comparer le CNN seul et CNN + REINFORCE,
 utiliser exactement le même split, le même checkpoint CNN, le même prétraitement
 et le même ensemble de validation/test. Les métriques de classification doivent
 être calculées par le protocole d'évaluation commun, hors de l'agent.

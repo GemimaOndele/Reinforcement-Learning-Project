@@ -1,0 +1,34 @@
+name: Publish verified scientific candidate
+on:
+  push:
+    branches: [integration-candidate]
+    paths:
+      - '.github/workflows/publish-scientific-candidate.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: intel-scientific-candidate-deduplicated-seed42
+          run-id: 48353560936
+          github-token: ${{ github.token }}
+          path: candidate
+      - run: python scripts/verify_scientific_candidate.py candidate
+      - name: Package scientific evidence and trained weights, not the dataset
+        run: |
+          cd candidate
+          python -m zipfile -c ../scenefocus-seed42-runtime.zip models results candidate_deduplication.json README.txt
+      - name: Publish explicitly non-final candidate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create scientific-candidate-seed42-bd3b78c scenefocus-seed42-runtime.zip --target bd3b78c6dbf60772e154f6a08f5af920f9d5c5e3 --prerelease --title "SceneFocus scientific candidate — seed 42" --notes "Verified candidate from run 48353560936. Exact duplicate exclusions: 8 train rows; official 3000-image test retained. CNN accuracy 93.03%, REINFORCE 90.97%; deterministic STOP collapse. Single seed, pending independent team review. Not the final submission. Includes trained checkpoints, evidence and manifest; no raw dataset."

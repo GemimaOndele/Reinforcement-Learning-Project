@@ -4,7 +4,7 @@ Ce pipeline prépare Intel Image Classification et fournit un classificateur com
 
 ## Données
 
-Télécharger Intel Image Classification depuis Kaggle et décompresser localement les dossiers `seg_train/` et `seg_test/`, chacun contenant les six classes. Ne pas commiter les images.
+Télécharger Intel Image Classification depuis Kaggle et décompresser l'archive. Le script accepte les deux structures courantes : `seg_train/<classe>/...` et `seg_train/seg_train/<classe>/...` (même chose pour `seg_test`). Le dossier `seg_pred` est non étiqueté et n'est pas utilisé pour l'entraînement ou le test.
 
 ```bash
 python -m pip install -r requirements.txt

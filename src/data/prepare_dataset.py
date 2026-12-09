@@ -6,6 +6,10 @@ EXTENSIONS={".jpg",".jpeg",".png",".bmp",".webp"}
 def scan(root,folder,split):
     base=root/folder
     if not base.is_dir(): raise FileNotFoundError(base)
+    # Kaggle ZIPs commonly contain seg_train/seg_train/<class> and
+    # seg_test/seg_test/<class>; also accept the flattened layout.
+    nested=base/folder
+    if nested.is_dir(): base=nested
     rows=[]
     for c in sorted(p for p in base.iterdir() if p.is_dir()):
         for f in sorted(c.rglob("*")):

@@ -80,8 +80,9 @@ def _to_chw_float(observation: np.ndarray | torch.Tensor) -> torch.Tensor:
         tensor = tensor.permute(2, 0, 1)
     elif tensor.shape[0] != 3:
         raise ValueError("L'observation doit avoir 3 canaux RGB (HWC ou CHW).")
+    is_uint8 = tensor.dtype == torch.uint8
     tensor = tensor.contiguous().to(dtype=torch.float32)
-    if tensor.numel() and tensor.max().item() > 1.0:
+    if is_uint8 or (tensor.numel() and tensor.max().item() > 1.0):
         tensor = tensor / 255.0
     return tensor
 
@@ -185,10 +186,10 @@ class ReinforceAgent:
 
     @classmethod
     def load(cls, path: str | Path, device: str | None = None) -> "ReinforceAgent":
-        checkpoint = torch.load(path, map_location=device or "cpu", weights_only=False)
+        target = device or "cpu"
+        checkpoint = torch.load(path, map_location=target, weights_only=True)
         config_values = dict(checkpoint["config"])
-        if device is not None:
-            config_values["device"] = device
+        config_values["device"] = target
         agent = cls(ReinforceConfig(**config_values))
         agent.policy.load_state_dict(checkpoint["policy_state_dict"])
         if "optimizer_state_dict" in checkpoint:

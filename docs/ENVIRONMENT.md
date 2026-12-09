@@ -103,6 +103,6 @@ python scripts/run_reinforce_seeds.py \
   --seeds 42,43,44 --episodes 1000 --device auto
 ```
 
-Chaque seed produit son propre dossier avec le rapport `validation_selection.json`. Le script agrège accuracy, F1 macro, nombre moyen d'interactions (`mean_steps`) et taux d'épisodes arrêtés avant le budget, avec moyenne et écart-type dans `seed_summary.json`. Il vérifie que toutes les runs utilisent les mêmes empreintes de manifeste et de checkpoint. La sélection se fait sur validation ; le test officiel ne doit être évalué qu'après gel de la configuration.
+Chaque seed produit son propre dossier avec le rapport `validation_selection.json`. Le script agrège accuracy, F1 macro, nombre moyen d'actions (`mean_steps`), nombre moyen d'inférences du classificateur (`mean_classifier_calls`) et taux d'épisodes arrêtés avant le budget, avec moyenne et écart-type dans `seed_summary.json`. Une inférence est comptée au `reset()` puis une par action ; le coût classificateur vaut donc `mean_steps + 1`. Il vérifie que toutes les runs utilisent les mêmes empreintes de manifeste et de checkpoint. La sélection se fait sur validation ; le test officiel ne doit être évalué qu'après gel de la configuration.
 
 Ces commandes exigent les données Intel préparées, le checkpoint ResNet18 R2 et un checkpoint REINFORCE entraîné. Aucune métrique réelle n'est fournie par le code seul : les rapports doivent être produits sur les fichiers locaux de l'équipe.

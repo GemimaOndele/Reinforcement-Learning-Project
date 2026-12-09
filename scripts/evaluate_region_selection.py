@@ -15,7 +15,6 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 
 
 def crop_box(width: int, height: int, ratio: float, *, mode: str, seed: int) -> tuple[int, int, int, int]:
@@ -47,22 +46,35 @@ def crop_rgb(image: Image.Image, box: tuple[int, int, int, int], size: int = 224
 def metric_summary(truth: list[int], predictions: list[int], classes: list[str]) -> dict:
     if not truth or len(truth) != len(predictions):
         raise ValueError("truth and predictions must have the same non-zero length")
-    precision, recall, f1, _ = precision_recall_fscore_support(
-        truth, predictions, labels=list(range(len(classes))),
-        average="macro", zero_division=0,
-    )
+    count = len(classes)
+    matrix = np.zeros((count, count), dtype=np.int64)
+    for expected, predicted in zip(truth, predictions):
+        if not 0 <= expected < count or not 0 <= predicted < count:
+            raise ValueError("class index is outside the declared class list")
+        matrix[expected, predicted] += 1
+    precision_values, recall_values, f1_values = [], [], []
+    for index in range(count):
+        true_positive = int(matrix[index, index])
+        predicted_positive = int(matrix[:, index].sum())
+        actual_positive = int(matrix[index, :].sum())
+        precision = true_positive / predicted_positive if predicted_positive else 0.0
+        recall = true_positive / actual_positive if actual_positive else 0.0
+        f1 = (
+            2.0 * precision * recall / (precision + recall)
+            if precision + recall else 0.0
+        )
+        precision_values.append(precision)
+        recall_values.append(recall)
+        f1_values.append(f1)
     return {
         "images": len(truth),
-        "accuracy": float(accuracy_score(truth, predictions)),
-        "macro_precision": float(precision),
-        "macro_recall": float(recall),
-        "macro_f1": float(f1),
-        "confusion_matrix": confusion_matrix(
-            truth, predictions, labels=list(range(len(classes)))
-        ).tolist(),
+        "accuracy": float(np.trace(matrix) / len(truth)),
+        "macro_precision": float(np.mean(precision_values)),
+        "macro_recall": float(np.mean(recall_values)),
+        "macro_f1": float(np.mean(f1_values)),
+        "confusion_matrix": matrix.tolist(),
         "class_names": classes,
     }
-
 
 def aggregate_seed_reports(reports: list[dict]) -> dict:
     if not reports:

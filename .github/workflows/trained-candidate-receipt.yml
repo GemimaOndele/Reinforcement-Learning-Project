@@ -1,0 +1,53 @@
+name: SceneFocus trained candidate receipt
+on:
+  push:
+    branches: [integration-candidate]
+    paths:
+      - '.github/workflows/trained-candidate-receipt.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      CANDIDATE_ROOT: candidate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: intel-scientific-candidate-deduplicated-seed42
+          run-id: 48353560936
+          github-token: ${{ github.token }}
+          path: candidate
+      - run: python scripts/verify_scientific_candidate.py candidate
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt playwright kagglehub
+          python -m playwright install --with-deps chromium
+      - name: Start integrated app with trained checkpoints and measured results
+        run: |
+          mkdir -p outputs results/reinforce/seed42
+          cp candidate/results/test_metrics.json outputs/
+          cp candidate/results/reinforce_run/*.json results/reinforce/seed42/
+          cp candidate/results/reinforce_run/*.csv results/reinforce/seed42/
+          cp candidate/results/validation_selection.json results/reinforce/seed42/
+          SCENEFOCUS_CNN="$PWD/candidate/models/resnet18_best.pt" SCENEFOCUS_POLICY="$PWD/candidate/models/best_reinforce_checkpoint.pt" SCENEFOCUS_SELECTION="$PWD/candidate/results/validation_selection.json" python -m streamlit run app/streamlit_app.py --server.headless true --server.address 127.0.0.1 --server.port 8501 > streamlit-trained.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8501/_stcore/health && exit 0; sleep 2; done
+          exit 1
+      - run: python -m scripts.trained_candidate_receipt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trained-candidate-browser-receipt
+          path: |
+            trained-receipt/
+            streamlit-trained.log
+          retention-days: 7

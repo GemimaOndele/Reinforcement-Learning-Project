@@ -2,11 +2,10 @@ name: SceneFocus HTTPS preview receipt
 on:
   push:
     branches: [R4-web-app]
-    paths:
-      - 'app/**'
-      - 'scripts/remote_preview_receipt.py'
-      - '.github/workflows/scenefocus-remote-preview.yml'
   workflow_dispatch:
+concurrency:
+  group: scenefocus-remote-preview
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

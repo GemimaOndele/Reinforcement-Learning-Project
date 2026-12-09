@@ -22,7 +22,7 @@ jobs:
           if [ -d tests ] && find tests -name 'test_*.py' | grep -q .; then
             # Unit tests exercise the environment with a fake classifier;
             # install only their runtime dependencies instead of the full ML/UI stack.
-            python -m pip install gymnasium numpy pillow pytest
+            python -m pip install gymnasium numpy pillow matplotlib pytest
             python -m pytest -q
           else
             echo "No automated tests yet — initialization only."

@@ -1,0 +1,198 @@
+"""Gymnasium environment for sequential image-region selection."""
+from enum import IntEnum
+from typing import Any, Sequence
+
+import gymnasium as gym
+import numpy as np
+from PIL import Image
+from gymnasium import spaces
+
+
+class Action(IntEnum):
+    UP = 0
+    DOWN = 1
+    LEFT = 2
+    RIGHT = 3
+    SHRINK = 4
+    STOP = 5
+
+
+class RegionSelectionEnv(gym.Env[np.ndarray, int]):
+    """Move/shrink a window; labels are private and training-reward only."""
+
+    metadata = {"render_modes": []}
+    ACTION_NAMES = ("up", "down", "left", "right", "shrink", "stop")
+
+    def __init__(
+        self,
+        images: Sequence[np.ndarray],
+        classifier: Any,
+        labels: Sequence[int] | None = None,
+        *,
+        observation_size: int = 224,
+        initial_window_ratio: float = 0.75,
+        min_window_ratio: float = 0.25,
+        move_fraction: float = 0.20,
+        max_steps: int = 10,
+        step_cost: float = 0.01,
+        terminal_bonus: float = 0.10,
+        reward_mode: str = "confidence",
+    ) -> None:
+        super().__init__()
+        if len(images) == 0:
+            raise ValueError("images must contain at least one image")
+        if observation_size <= 0 or max_steps <= 0:
+            raise ValueError("observation_size and max_steps must be positive")
+        if not 0 < min_window_ratio <= initial_window_ratio <= 1:
+            raise ValueError("require 0 < min_window_ratio <= initial_window_ratio <= 1")
+        if not 0 < move_fraction <= 1:
+            raise ValueError("move_fraction must be in (0, 1]")
+        if reward_mode not in {"label", "confidence"}:
+            raise ValueError("reward_mode must be 'label' or 'confidence'")
+        if reward_mode == "label" and labels is None:
+            raise ValueError("labels are required for label-based training reward")
+        if labels is not None and len(labels) != len(images):
+            raise ValueError("images and labels must have the same length")
+
+        self.images = [self._rgb(image) for image in images]
+        self.labels = None if labels is None else np.asarray(labels, dtype=np.int64)
+        if self.labels is not None and np.any((self.labels < 0) | (self.labels >= 6)):
+            raise ValueError("labels must be class indices in [0, 5]")
+        self.classifier = classifier
+        self.observation_size = observation_size
+        self.initial_window_ratio = initial_window_ratio
+        self.min_window_ratio = min_window_ratio
+        self.move_fraction = move_fraction
+        self.max_steps = max_steps
+        self.step_cost = step_cost
+        self.terminal_bonus = terminal_bonus
+        self.reward_mode = reward_mode
+        self.action_space = spaces.Discrete(6)
+        self.observation_space = spaces.Box(
+            0, 255, (observation_size, observation_size, 3), dtype=np.uint8
+        )
+        self._episode_done = True
+
+    @staticmethod
+    def _rgb(image: np.ndarray) -> np.ndarray:
+        arr = np.asarray(image)
+        if arr.ndim == 2:
+            arr = np.repeat(arr[:, :, None], 3, axis=2)
+        if arr.ndim != 3 or arr.shape[2] not in (3, 4) or min(arr.shape[:2]) < 1:
+            raise ValueError("images must have shape (H, W, 3) or (H, W, 4)")
+        arr = arr[:, :, :3]
+        if arr.dtype != np.uint8:
+            if np.issubdtype(arr.dtype, np.floating) and arr.size and arr.max() <= 1:
+                arr = arr * 255
+            arr = np.clip(arr, 0, 255).astype(np.uint8)
+        return np.ascontiguousarray(arr)
+
+    def _crop(self) -> np.ndarray:
+        x0, y0, x1, y1 = self._window
+        crop = self.images[self._image_index][y0:y1, x0:x1]
+        return np.asarray(
+            Image.fromarray(crop).resize(
+                (self.observation_size, self.observation_size), Image.Resampling.BILINEAR
+            ), dtype=np.uint8
+        ).copy()
+
+    def _predict(self, observation: np.ndarray) -> np.ndarray:
+        predict = getattr(self.classifier, "predict", self.classifier)
+        probs = np.asarray(predict(observation), dtype=np.float32).squeeze()
+        if probs.shape != (6,):
+            raise ValueError("classifier.predict must return six class probabilities")
+        if not np.all(np.isfinite(probs)) or np.any(probs < 0) or probs.sum() <= 0:
+            raise ValueError("classifier probabilities must be finite, non-negative and non-zero")
+        return probs / probs.sum()
+
+    def _score(self, probs: np.ndarray) -> float:
+        if self.reward_mode == "label":
+            return float(probs[int(self.labels[self._image_index])])
+        return float(probs.max())
+
+    def _info(self, action: int | None = None) -> dict[str, Any]:
+        x0, y0, x1, y1 = self._window
+        h, w = self.images[self._image_index].shape[:2]
+        info = {
+            "window_xyxy": self._window,
+            "window_normalized": (x0 / w, y0 / h, x1 / w, y1 / h),
+            "step": self._steps,
+            "classifier_probabilities": self._last_probs.copy(),
+            "trajectory": [dict(item) for item in self._trajectory],
+        }
+        if action is not None:
+            info.update(action=int(action), action_name=self.ACTION_NAMES[int(action)])
+        return info
+
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
+        super().reset(seed=seed)
+        options = options or {}
+        index = options.get("image_index")
+        self._image_index = int(self.np_random.integers(len(self.images))) if index is None else int(index)
+        if not 0 <= self._image_index < len(self.images):
+            raise IndexError("image_index is outside the dataset")
+        h, w = self.images[self._image_index].shape[:2]
+        ww = max(1, round(w * self.initial_window_ratio))
+        wh = max(1, round(h * self.initial_window_ratio))
+        x0, y0 = (w - ww) // 2, (h - wh) // 2
+        self._window = (x0, y0, x0 + ww, y0 + wh)
+        self._steps, self._trajectory, self._episode_done = 0, [], False
+        obs = self._crop()
+        self._last_probs = self._predict(obs)
+        self._previous_score = self._score(self._last_probs)
+        self._trajectory.append({"step": 0, "action": "reset", "window_xyxy": self._window})
+        return obs, self._info()
+
+    def _move(self, action: Action) -> None:
+        h, w = self.images[self._image_index].shape[:2]
+        x0, y0, x1, y1 = self._window
+        ww, wh = x1 - x0, y1 - y0
+        if action == Action.SHRINK:
+            nw = max(int(np.ceil(w * self.min_window_ratio)), round(ww * 0.8))
+            nh = max(int(np.ceil(h * self.min_window_ratio)), round(wh * 0.8))
+            cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+            x0, y0, ww, wh = cx - nw // 2, cy - nh // 2, nw, nh
+        else:
+            dx = max(1, round(ww * self.move_fraction))
+            dy = max(1, round(wh * self.move_fraction))
+            if action == Action.UP:
+                y0 -= dy
+            elif action == Action.DOWN:
+                y0 += dy
+            elif action == Action.LEFT:
+                x0 -= dx
+            elif action == Action.RIGHT:
+                x0 += dx
+        x0 = min(max(0, x0), w - ww)
+        y0 = min(max(0, y0), h - wh)
+        self._window = (int(x0), int(y0), int(x0 + ww), int(y0 + wh))
+
+    def step(self, action: int):
+        if self._episode_done:
+            raise RuntimeError("episode is finished; call reset() before step()")
+        if not self.action_space.contains(action):
+            raise ValueError("action must be an integer in [0, 5]")
+        action = Action(int(action))
+        self._steps += 1
+        terminated = action == Action.STOP
+        if not terminated:
+            self._move(action)
+        obs = self._crop()
+        self._last_probs = self._predict(obs)
+        score = self._score(self._last_probs)
+        reward = score - self._previous_score - self.step_cost
+        self._previous_score = score
+        if terminated:
+            if self.reward_mode == "label":
+                if int(self._last_probs.argmax()) == int(self.labels[self._image_index]):
+                    reward += self.terminal_bonus
+            else:
+                reward += self.terminal_bonus * score
+        truncated = self._steps >= self.max_steps and not terminated
+        self._episode_done = terminated or truncated
+        self._trajectory.append({
+            "step": self._steps,
+            "action": self.ACTION_NAMES[int(action)],
+            "window_xyxy": self._window,
+        })
+        return obs, float(reward), bool(terminated), bool(truncated), self._info(int(action))

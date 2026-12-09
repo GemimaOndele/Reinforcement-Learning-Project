@@ -15,7 +15,7 @@ Assistant de tri et de contrôle des photographies de missions d'inspection et d
 Développement sur les branches de rôle, PR vers dev après tests/revue ; main réservé à la version stable. Le périmètre pédagogique confirmé le 08/12/2026 est le sujet 2, REINFORCE. DQN et SARSA sont des comparateurs facultatifs, pas des livrables prioritaires.
 
 ## Environnement R3
-Le socle Gymnasium de sélection de régions est dans src/environment/ : observations RGB 224×224, six actions, fenêtres bornées, reset/step, récompense sans label en validation/test et trajectoires dans info. Voir docs/ENVIRONMENT.md.
+Le socle Gymnasium de sélection de régions est dans src/environment/ : observations RGB 224×224, six actions, fenêtres bornées, reset/step, récompense sans label en validation/test et trajectoires dans info. La factory connecte le manifeste et le ResNet18 de R2. Voir docs/ENVIRONMENT.md.
 
 ## Données
 Intel Image Classification : https://www.kaggle.com/datasets/puneet6060/intel-image-classification

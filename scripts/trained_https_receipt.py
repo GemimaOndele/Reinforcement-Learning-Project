@@ -13,9 +13,9 @@ comparison=json.loads((root/"results/final_comparison.json").read_text())
 evidence={r["filepath"]:r for r in comparison["episodes"]}
 with (root/"results/data_manifest.csv").open(newline="",encoding="utf-8") as f:
     rows=[r for r in csv.DictReader(f) if r["split"]=="test"]
-url="https://scenefocus-ai-trained-candidate.onrender.com"
-out=Path("trained-https-receipt");out.mkdir(exist_ok=True)
-report={"scope":"trained-candidate-https","url":url,"scientific_run":48353560936,"checks":{},"images":[]}
+url=os.environ.get("SCENEFOCUS_RECEIPT_URL","https://scenefocus-ai-trained-candidate.onrender.com")
+out=Path(os.environ.get("SCENEFOCUS_RECEIPT_DIR","trained-https-receipt"));out.mkdir(exist_ok=True)
+report={"scope":"trained-candidate-https" if url.startswith("https://") else "trained-candidate-ci-browser","url":url,"scientific_run":48353560936,"checks":{},"images":[]}
 try:
     for attempt in range(24):
         try:
@@ -33,7 +33,7 @@ try:
             image=data/row["filepath"]
             page=browser.new_page(viewport={"width":1440,"height":1080},accept_downloads=True)
             response=page.goto(url,timeout=120000)
-            assert response and response.ok and page.url.startswith("https://")
+            assert response and response.ok and page.url.startswith(url)
             expect(page.get_by_text("Moteurs vérifiés par empreintes",exact=True)).to_be_visible(timeout=120000)
             page.get_by_test_id("stSidebar").get_by_text("Analyse d'images",exact=True).click()
             page.locator('input[type="file"]').set_input_files(str(image))
@@ -66,6 +66,22 @@ try:
                 page.screenshot(path=str(out/"laboratoire.png"),full_page=True)
             page.close()
         report["checks"]["six_real_photos_offline_parity_roi_json_csv"]="passed"
+        page=browser.new_page(viewport={"width":1440,"height":1080},accept_downloads=True)
+        page.goto(url,timeout=120000)
+        page.get_by_test_id("stSidebar").get_by_text("Analyse d'images",exact=True).click()
+        selected=[data/next(r for r in rows if r["label"]==label)["filepath"] for label in CLASSES]
+        page.locator('input[type="file"]').set_input_files([str(p) for p in selected])
+        page.get_by_role("button",name="Analyser les photos").click(timeout=120000)
+        expect(page.get_by_text("ROI finale retenue",exact=True)).to_be_visible(timeout=120000)
+        page.get_by_test_id("stSidebar").get_by_text("Historique",exact=True).click()
+        with page.expect_download() as dl:
+            page.get_by_role("button",name="Exporter le CSV").click()
+        dl.value.save_as(out/"history-batch.csv")
+        with (out/"history-batch.csv").open(encoding="utf-8-sig",newline="") as f:
+            exported=list(csv.DictReader(f));assert len(exported)==6 and sorted(r["image"] for r in exported)==sorted(p.name for p in selected)
+        page.screenshot(path=str(out/"history-batch.png"),full_page=True)
+        page.close()
+        report["checks"]["six_image_batch_csv"]="passed"
         for kind,name in [("Flou","blur"),("Bruit","noise"),("Occultation","occlusion")]:
             page=browser.new_page(viewport={"width":1440,"height":1080})
             page.goto(url,timeout=120000)

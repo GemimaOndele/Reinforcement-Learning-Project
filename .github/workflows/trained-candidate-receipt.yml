@@ -42,7 +42,7 @@ jobs:
           SCENEFOCUS_CNN="$PWD/candidate/models/resnet18_best.pt" SCENEFOCUS_POLICY="$PWD/candidate/models/best_reinforce_checkpoint.pt" SCENEFOCUS_SELECTION="$PWD/candidate/results/validation_selection.json" python -m streamlit run app/streamlit_app.py --server.headless true --server.address 127.0.0.1 --server.port 8501 > streamlit-trained.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8501/_stcore/health && exit 0; sleep 2; done
           exit 1
-      - run: python -m scripts.trained_candidate_receipt
+      - run: SCENEFOCUS_RECEIPT_URL=http://127.0.0.1:8501 SCENEFOCUS_RECEIPT_DIR=trained-receipt python -m scripts.trained_https_receipt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -73,3 +73,36 @@ python scripts/visualize_trajectory.py \
 Le JSON peut être directement une liste d'étapes ou un objet contenant la clé `trajectory`. La figure superpose les fenêtres numérotées sur l'image originale et trace l'évolution du score et du meilleur score. Les coordonnées hors image et les trajectoires vides sont rejetées. Cette figure est une preuve d'exploration sur un épisode ; elle ne remplace pas les métriques calculées sur plusieurs épisodes et plusieurs seeds.
 
 Dépendance de visualisation : `matplotlib` (déjà listée dans `requirements.txt`).
+
+
+## Scripts d'expérience REINFORCE — issues #21 et #22
+
+Après entraînement et sélection d'une politique avec le runner R1, exporter un épisode déterministe sur validation (ou test final) et produire sa figure :
+
+```bash
+python scripts/record_reinforce_trajectory.py \
+  --data-root /chemin/vers/intel-image-classification \
+  --manifest outputs/data_manifest.csv \
+  --classifier outputs/resnet18_best.pt \
+  --policy outputs/reinforce_run/best_reinforce_checkpoint.pt \
+  --split validation --image-index 0 --seed 42 \
+  --output outputs/evidence/trajectory_seed42.json \
+  --plot outputs/evidence/trajectory_seed42.png
+```
+
+Le script ne transmet aucun label de validation/test à l'environnement ni à la politique. L'image et les probabilités sont conservées dans le JSON d'évidence ; les labels du manifeste restent hors de l'épisode.
+
+Pour mesurer la variabilité entre plusieurs initialisations (trois seeds par défaut) :
+
+```bash
+python scripts/run_reinforce_seeds.py \
+  --data-root /chemin/vers/intel-image-classification \
+  --manifest outputs/data_manifest.csv \
+  --classifier outputs/resnet18_best.pt \
+  --output-root outputs/reinforce_multiseed \
+  --seeds 42,43,44 --episodes 1000 --device auto
+```
+
+Chaque seed produit son propre dossier avec le rapport `validation_selection.json`. Le script agrège accuracy, F1 macro, nombre moyen d'interactions (`mean_steps`) et taux d'épisodes arrêtés avant le budget, avec moyenne et écart-type dans `seed_summary.json`. Il vérifie que toutes les runs utilisent les mêmes empreintes de manifeste et de checkpoint. La sélection se fait sur validation ; le test officiel ne doit être évalué qu'après gel de la configuration.
+
+Ces commandes exigent les données Intel préparées, le checkpoint ResNet18 R2 et un checkpoint REINFORCE entraîné. Aucune métrique réelle n'est fournie par le code seul : les rapports doivent être produits sur les fichiers locaux de l'équipe.

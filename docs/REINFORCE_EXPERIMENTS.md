@@ -28,7 +28,9 @@ python scripts/train_reinforce.py \
   --seed 42 --device cpu --output-dir results/reinforce/run_01
 ```
 
-Le runner valide périodiquement la politique après les mises à jour (par défaut tous les 10 lots), sur les mêmes seeds de validation pour rendre les checkpoints comparables. Il sauvegarde le checkpoint final, le meilleur checkpoint selon la récompense moyenne de validation, les métriques train, l'historique de validation (moyenne, écart-type, longueur moyenne et taux d'action STOP) et la configuration du run. La validation est déterministe et ne met pas à jour la politique.
+Le runner valide périodiquement la politique après les mises à jour (par défaut tous les 10 lots), sur les mêmes seeds de validation pour rendre les checkpoints comparables. Il sauvegarde le checkpoint final et un checkpoint candidat à chaque validation (`reinforce_checkpoint_episode_XXXXXX.pt`). Par défaut, la récompense de validation n'est ni utilisée pour sélectionner un checkpoint ni reportée dans le CSV : la sélection doit se faire avec les métriques de classification calculées hors agent sur le split de validation, labels réservés à ces métriques. Les métriques de validation sans label (longueur moyenne et taux d'action STOP) sont conservées. La validation est déterministe et ne met pas à jour la politique.
+
+L'option `--validation-reward-is-label-free` réactive la sélection automatique par récompense, mais elle ne doit être utilisée que si l'équipe a vérifié que la récompense de l'environnement de validation ne dépend d'aucun label. Ne pas l'activer avec la récompense supervisée utilisée à l'entraînement.
 
 ## Générer les courbes
 

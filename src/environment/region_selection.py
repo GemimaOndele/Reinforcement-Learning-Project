@@ -43,8 +43,14 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         super().__init__()
         if len(images) == 0:
             raise ValueError("images must contain at least one image")
-        if observation_size <= 0 or max_steps <= 0:
-            raise ValueError("observation_size and max_steps must be positive")
+        if (
+            isinstance(observation_size, bool)
+            or not isinstance(observation_size, int)
+            or observation_size <= 0
+        ):
+            raise ValueError("observation_size must be a positive integer")
+        if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps <= 0:
+            raise ValueError("max_steps must be a positive integer")
         if not 0 < min_window_ratio <= initial_window_ratio <= 1:
             raise ValueError("require 0 < min_window_ratio <= initial_window_ratio <= 1")
         if not 0 < move_fraction <= 1:
@@ -104,8 +110,11 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             raise ValueError("images must have shape (H, W, 3) or (H, W, 4)")
         arr = arr[:, :, :3]
         if arr.dtype != np.uint8:
-            if np.issubdtype(arr.dtype, np.floating) and arr.size and arr.max() <= 1:
-                arr = arr * 255
+            if np.issubdtype(arr.dtype, np.floating):
+                if not np.all(np.isfinite(arr)):
+                    raise ValueError("floating-point images must contain only finite values")
+                if arr.size and arr.max() <= 1:
+                    arr = arr * 255
             arr = np.clip(arr, 0, 255).astype(np.uint8)
         return np.ascontiguousarray(arr)
 
@@ -167,7 +176,13 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         super().reset(seed=seed)
         options = options or {}
         index = options.get("image_index")
-        self._image_index = int(self.np_random.integers(len(self.images))) if index is None else int(index)
+        if index is not None and (
+            isinstance(index, bool) or not isinstance(index, (int, np.integer))
+        ):
+            raise ValueError("image_index must be an integer")
+        self._image_index = (
+            int(self.np_random.integers(len(self.images))) if index is None else int(index)
+        )
         if not 0 <= self._image_index < len(self.images):
             raise IndexError("image_index is outside the dataset")
         self._current_image = self._rgb(self.images[self._image_index])

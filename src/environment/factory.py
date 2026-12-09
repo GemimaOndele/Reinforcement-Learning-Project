@@ -6,10 +6,8 @@ développée séparément, puis fonctionner dès que la PR R2 est intégrée à 
 import csv
 from pathlib import Path
 
-import numpy as np
-from PIL import Image
-
-from .data import ImagePathDataset\nfrom .region_selection import RegionSelectionEnv
+from .data import ImagePathDataset
+from .region_selection import RegionSelectionEnv
 
 
 def create_env_from_manifest(

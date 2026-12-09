@@ -7,6 +7,7 @@ L'agent ne reçoit jamais les labels : il optimise les récompenses de env.step(
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import math
 from pathlib import Path
 from typing import Sequence
 
@@ -28,10 +29,10 @@ class ReinforceConfig:
     def __post_init__(self) -> None:
         if self.num_actions <= 1:
             raise ValueError("num_actions doit être supérieur à 1.")
-        if self.learning_rate <= 0:
-            raise ValueError("learning_rate doit être strictement positif.")
-        if not 0.0 <= self.gamma <= 1.0:
-            raise ValueError("gamma doit être compris entre 0 et 1.")
+        if not math.isfinite(self.learning_rate) or self.learning_rate <= 0:
+            raise ValueError("learning_rate doit être fini et strictement positif.")
+        if not math.isfinite(self.gamma) or not 0.0 <= self.gamma <= 1.0:
+            raise ValueError("gamma doit être fini et compris entre 0 et 1.")
         if self.hidden_dim <= 0:
             raise ValueError("hidden_dim doit être strictement positif.")
 
@@ -47,6 +48,11 @@ class Trajectory:
             raise ValueError("Une trajectoire doit avoir autant d'états, actions et récompenses.")
         if not self.actions:
             raise ValueError("Une trajectoire vide ne peut pas être optimisée.")
+        if any(not isinstance(action, (int, np.integer)) or action < 0
+               for action in self.actions):
+            raise ValueError("Les actions doivent être des entiers positifs ou nuls.")
+        if any(not math.isfinite(float(reward)) for reward in self.rewards):
+            raise ValueError("Les récompenses doivent être des valeurs finies.")
 
 
 class PolicyNetwork(nn.Module):
@@ -89,8 +95,10 @@ def _to_chw_float(observation: np.ndarray | torch.Tensor) -> torch.Tensor:
 
 def discounted_returns(rewards: Sequence[float], gamma: float) -> torch.Tensor:
     """Calcule G_t = r_(t+1) + gamma * G_(t+1)."""
-    if not 0.0 <= gamma <= 1.0:
-        raise ValueError("gamma doit être compris entre 0 et 1.")
+    if not math.isfinite(gamma) or not 0.0 <= gamma <= 1.0:
+        raise ValueError("gamma doit être fini et compris entre 0 et 1.")
+    if any(not math.isfinite(float(reward)) for reward in rewards):
+        raise ValueError("Les récompenses doivent être des valeurs finies.")
     result = torch.zeros(len(rewards), dtype=torch.float32)
     running_return = 0.0
     for index in reversed(range(len(rewards))):

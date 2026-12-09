@@ -1,0 +1,38 @@
+name: R1 integration smoke
+on:
+  push:
+    branches: [R1-reinforce-implementation]
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'scripts/run_reinforce_intel.py'
+      - 'tests/test_intel_runner.py'
+      - 'src/agents/**'
+      - '.github/workflows/r1-integration.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Overlay pinned R2 and R3 source snapshots in CI only
+        run: |
+          git fetch origin 101323d2902b731f6d3a33f213573aea9f4f65da f2dcf37170f163868d55af574c86b6420f74443a
+          git archive 101323d2902b731f6d3a33f213573aea9f4f65da src/models/classifier.py | tar -x
+          git archive f2dcf37170f163868d55af574c86b6420f74443a src/environment | tar -x
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy pillow gymnasium scikit-learn pytest matplotlib
+      - name: Run real-interface smoke (synthetic images and untrained CNN)
+        run: |
+          python -m pytest -q tests/test_intel_runner.py

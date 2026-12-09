@@ -7,7 +7,7 @@ src.environment.RegionSelectionEnv implémente le contrat commun décrit dans do
 - STOP termine l'épisode (terminated=True). Le budget max_steps interrompt l'épisode (truncated=True).
 - Les coordonnées sont bornées à l'image ; la fenêtre respecte min_window_ratio.
 - info contient la fenêtre, les probabilités du classificateur et la trajectoire, jamais le label.
-- load_images_from_class_folders(root) charge les six dossiers dans l'ordre alphabétique convenu.
+- load_images_from_class_folders(root) charge les six dossiers dans l'ordre alphabétique convenu. Pour les grands jeux de données, ImagePathDataset et la factory chargent une seule image à la fois afin d'éviter de placer tout Intel en mémoire.
 
 ## Récompense et prévention des fuites
 

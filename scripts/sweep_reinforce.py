@@ -148,6 +148,11 @@ def main():
                         raise FileExistsError(f"Le dossier {output_dir} existe déjà et n'est pas vide.")
                     command = build_command(args, learning_rate, gamma, reward_mode, seed, output_dir)
                     subprocess.run(command, check=True, cwd=Path(__file__).resolve().parents[1])
+                    subprocess.run(
+                        [sys.executable, str(Path("scripts/plot_reinforce.py")),
+                         "--run-dir", str(output_dir)],
+                        check=True, cwd=Path(__file__).resolve().parents[1],
+                    )
                     report_path = output_dir / "validation_selection.json"
                     report = json.loads(report_path.read_text(encoding="utf-8"))
                     metrics = report["full_validation"]

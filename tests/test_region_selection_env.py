@@ -123,3 +123,40 @@ def test_environment_passes_gymnasium_checker():
     from gymnasium.utils.env_checker import check_env
 
     check_env(make_env(), skip_render_check=True)
+
+
+class DictClassifier:
+    class_names = ["buildings", "forest", "glacier", "mountain", "sea", "street"]
+
+    def predict(self, image_rgb):
+        return {
+            "street": 0.05,
+            "sea": 0.05,
+            "mountain": 0.10,
+            "glacier": 0.10,
+            "forest": 0.20,
+            "buildings": 0.50,
+        }
+
+
+def test_shared_resnet_classifier_dictionary_is_ordered_by_class_names():
+    images = [np.zeros((32, 48, 3), dtype=np.uint8)]
+    env = RegionSelectionEnv(images, DictClassifier())
+    _, info = env.reset(seed=42)
+    assert info["classifier_probabilities"].tolist() == pytest.approx(
+        [0.5, 0.2, 0.1, 0.1, 0.05, 0.05]
+    )
+
+
+def test_dictionary_classifier_rejects_mismatched_class_names():
+    class InvalidDictClassifier:
+        class_names = ["buildings", "forest", "glacier", "mountain", "sea", "unknown"]
+
+        def predict(self, image_rgb):
+            return {name: 1 / 6 for name in DictClassifier.class_names}
+
+    env = RegionSelectionEnv(
+        [np.zeros((32, 48, 3), dtype=np.uint8)], InvalidDictClassifier()
+    )
+    with pytest.raises(ValueError, match="class_names must match"):
+        env.reset(seed=42)

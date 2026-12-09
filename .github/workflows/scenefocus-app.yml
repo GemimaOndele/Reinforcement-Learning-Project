@@ -1,0 +1,38 @@
+name: SceneFocus app checks
+on:
+  push:
+    branches: [R4-web-app]
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'app/**'
+      - 'src/scenefocus/**'
+      - 'tests/test_scenefocus_app.py'
+      - '.github/workflows/scenefocus-app.yml'
+permissions:
+  contents: read
+jobs:
+  app-tests:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Overlay pinned scientific sources for integration tests only
+        run: |
+          git fetch origin 3d35c323dc0b974742e4c44b7221ba6038d290e8 101323d2902b731f6d3a33f213573aea9f4f65da 94a25ee2b8c0f1fbfb0f4aa81c29958f18017ae4
+          git archive 3d35c323dc0b974742e4c44b7221ba6038d290e8 src/agents | tar -x
+          git archive 101323d2902b731f6d3a33f213573aea9f4f65da src/models/classifier.py | tar -x
+          git archive 94a25ee2b8c0f1fbfb0f4aa81c29958f18017ae4 src/environment | tar -x
+      - name: Install dependencies
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy pillow gymnasium pandas streamlit pytest
+      - name: Test full app interface and synthetic checkpoints
+        run: python -m pytest -q tests/test_scenefocus_app.py -rs

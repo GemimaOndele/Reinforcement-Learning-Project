@@ -154,7 +154,7 @@ def main() -> None:
         write_metrics(args.output_dir / "train_metrics.csv", train_logs)
         with (args.output_dir / "eval_metrics.csv").open("w", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(
-                stream, fieldnames=["episode", "mean_reward", "std_reward", "mean_length", "mean_stop_rate"]
+                stream, fieldnames=["episode", "mean_reward", "std_reward", "mean_length", "mean_stop_rate", "checkpoint"]
             )
             writer.writeheader()
             writer.writerows(validation_history)

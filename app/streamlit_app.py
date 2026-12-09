@@ -23,6 +23,13 @@ st.markdown("""<style>
 h1,h2,h3 {letter-spacing:-.025em}
 .sf-head {padding:22px;border:1px solid #25465b;border-radius:14px;background:linear-gradient(110deg,#142c40,#102235)}
 .sf-head p {color:#b6c8d6;margin:0}
+.block-container {padding-top:2rem;padding-bottom:2rem}
+.sf-head {padding:16px 22px}
+.sf-head h1 {font-size:clamp(1.7rem,3vw,2.4rem);margin:.35rem 0}
+[data-testid="stSidebar"] [role="radiogroup"] label {padding:6px 8px;border-radius:8px}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {background:#20384d}
+[data-testid="stMetricLabel"] {color:#b6c8d6}
+@media (max-width:640px) {.block-container{padding-top:1rem}.sf-head{padding:12px}}
 .sf-head small {color:#54d9c0;font-weight:700;letter-spacing:.13em}
 </style>""", unsafe_allow_html=True)
 
@@ -147,16 +154,35 @@ if page == "Vue générale":
     b.metric("À vérifier", sum(x["review"] for x in h))
     c.metric("Classes reconnues", len(CLASSES))
     d.metric("Moteurs disponibles", {"absent":"0/2","cnn":"1/2","full":"2/2"}[mode])
+    st.subheader("État opérationnel")
+    x,y,z = st.columns(3)
+    x.metric("CNN", "Présent" if CNN.is_file() else "Absent")
+    y.metric("Politique RL", "Vérifiée" if mode == "full" else "En attente")
+    z.metric("Rapport de sélection", "Présent" if REPORT.is_file() else "Absent")
+    if mode != "full":
+        st.info("Les analyses IA seront activées à réception des poids entraînés. Le laboratoire de perturbations est déjà utilisable.")
     st.subheader("Flux d'inspection")
     st.markdown("**Importer → CNN image entière → REINFORCE → Comparer → Exporter**")
     st.info("L'application trie six catégories de scènes ; elle ne détecte pas les dommages, défauts matériels ou risques physiques.")
-    st.write("Classes :", ", ".join(CLASSES))
+    st.subheader("Catégories de scènes")
+    names = {"buildings":"Bâtiments","forest":"Forêt","glacier":"Glacier","mountain":"Montagne","sea":"Mer","street":"Rue"}
+    for i, col in enumerate(st.columns(3)):
+        for name in CLASSES[i*2:i*2+2]:
+            col.markdown(f"**{names[name]}** · {name}")
+    if h:
+        st.subheader("Distribution des prédictions de la session")
+        st.bar_chart(pd.Series([x["focused"] or x["baseline"] for x in h]).value_counts().reindex(CLASSES,fill_value=0))
     if h:
         st.dataframe(pd.DataFrame(h).tail(10), hide_index=True, use_container_width=True)
     else:
         st.caption("Aucune analyse réalisée dans cette session.")
 elif page == "Analyse d'images":
     st.subheader("Nouvelle inspection")
+    if mode == "absent":
+        st.warning("Prévisualisation disponible ; le bouton d'analyse est désactivé tant que le checkpoint CNN manque.")
+    elif mode == "cnn":
+        st.info("Mode CNN uniquement : la comparaison REINFORCE reste indisponible.")
+    st.caption("Le seuil sert au contrôle humain et ne modifie pas les prédictions. La scène attendue ne guide pas l'agent.")
     files = st.file_uploader("Photos JPEG, PNG ou WebP (15 Mo par fichier)",
                              type=["jpg","jpeg","png","webp"], accept_multiple_files=True)
     a,b,c = st.columns(3)
@@ -190,6 +216,7 @@ elif page == "Analyse d'images":
         show_result(*st.session_state.last)
 elif page == "Robustesse":
     st.subheader("Laboratoire de perturbations")
+    st.caption("Importe une image pour visualiser une transformation réelle, même sans modèle. La comparaison IA nécessite le CNN.")
     file = st.file_uploader("Image de référence", type=["jpg","jpeg","png","webp"], key="robust_file")
     kind = st.selectbox("Perturbation", ["Flou","Bruit","Luminosité réduite","Occultation"])
     severity = st.slider("Intensité",1,5,2)
@@ -222,6 +249,11 @@ elif page == "Laboratoire":
     runs = sorted(RESULTS.glob("reinforce/*/run_config.json"))
     if not runs:
         st.info("Aucun run scientifique importé. Les graphiques s'afficheront à partir des fichiers réels.")
+        st.markdown("**Résultats attendus**")
+        st.dataframe([{"Indicateur":n,"Source":p,"État":"Non mesuré"} for n,p in [
+            ("Récompense / convergence","train_metrics.csv"),("Macro F1 de validation","validation_selection.json"),
+            ("Accuracy et F1 CNN","test_metrics.json"),("Comparaison CNN / RL sur test","Évaluation R4")]],hide_index=True)
+        st.caption("Aucune courbe ou valeur expérimentale n'est simulée.")
     else:
         cfg = st.selectbox("Run", runs, format_func=lambda p: p.parent.name)
         st.json(json.loads(cfg.read_text(encoding="utf-8")))
@@ -260,9 +292,9 @@ elif page == "Historique":
 else:
     st.subheader("Configuration et traçabilité")
     st.write(model_message)
-    st.dataframe([{"artifact":"CNN","file":CNN.name,"present":CNN.is_file()},
-                  {"artifact":"REINFORCE","file":POLICY.name,"present":POLICY.is_file()},
-                  {"artifact":"Rapport de sélection","file":REPORT.name,"present":REPORT.is_file()}],
+    st.dataframe([{"Artefact":"CNN","Fichier":CNN.name,"Présent":CNN.is_file()},
+                  {"Artefact":"REINFORCE","Fichier":POLICY.name,"Présent":POLICY.is_file()},
+                  {"Artefact":"Rapport de sélection","Fichier":REPORT.name,"Présent":REPORT.is_file()}],
                  hide_index=True)
     st.markdown("Les checkpoints sont fournis par l'équipe au déploiement. Aucun chargement de poids arbitraires via l'interface.")
     st.markdown("**Limites :** six classes, données Intel, modèle non calibré par défaut, revue humaine nécessaire. L'application n'est pas un dispositif de sécurité.")

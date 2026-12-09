@@ -39,6 +39,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         terminal_bonus: float = 0.10,
         reward_mode: str = "confidence",
         no_improvement_patience: int | None = None,
+        no_improvement_mode: str = "since_best",
     ) -> None:
         super().__init__()
         if len(images) == 0:
@@ -69,6 +70,8 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             or no_improvement_patience <= 0
         ):
             raise ValueError("no_improvement_patience must be a positive integer or None")
+        if no_improvement_mode not in {"consecutive", "since_best"}:
+            raise ValueError("no_improvement_mode must be 'consecutive' or 'since_best'")
         if reward_mode not in {"label", "confidence"}:
             raise ValueError("reward_mode must be 'label' or 'confidence'")
         if reward_mode == "confidence" and labels is not None:
@@ -95,6 +98,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         self.terminal_bonus = terminal_bonus
         self.reward_mode = reward_mode
         self.no_improvement_patience = no_improvement_patience
+        self.no_improvement_mode = no_improvement_mode
         self.action_space = spaces.Discrete(6)
         self.observation_space = spaces.Box(
             0, 255, (observation_size, observation_size, 3), dtype=np.uint8
@@ -245,13 +249,22 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         visited_window = self._window
         reward = score - previous_score - self.step_cost
 
-        if score > self._best_score + 1e-12:
+        improved_best = score > self._best_score + 1e-12
+        improved_previous = score > previous_score + 1e-12
+        if improved_best:
             self._best_score = score
             self._best_window = self._window
             self._best_probs = self._last_probs.copy()
-            self._no_improvement_steps = 0
-        elif not requested_stop:
-            self._no_improvement_steps += 1
+
+        if not requested_stop:
+            improved_reference = (
+                improved_previous
+                if self.no_improvement_mode == "consecutive"
+                else improved_best
+            )
+            self._no_improvement_steps = (
+                0 if improved_reference else self._no_improvement_steps + 1
+            )
 
         patience_stop = (
             not requested_stop

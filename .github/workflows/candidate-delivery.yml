@@ -34,6 +34,7 @@ jobs:
           path: delivery/postgres
       - name: Build scientific supplement and validate PDF
         run: |
+          sudo apt-get update && sudo apt-get install -y poppler-utils ffmpeg
           python -m pip install reportlab pillow pypdf
           python scripts/build_candidate_supplement.py
           pdfinfo delivery/Complement_Scientifique_SceneFocus_AI.pdf

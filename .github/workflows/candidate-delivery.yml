@@ -1,0 +1,79 @@
+name: SceneFocus candidate delivery
+on:
+  push:
+    branches: [integration-candidate]
+    paths:
+      - '.github/workflows/candidate-delivery.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch durable verified scientific assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p delivery/candidate delivery/proof delivery/postgres
+          gh release download scientific-candidate-seed42-bd3b78c --pattern 'scenefocus-seed42-runtime.zip' --pattern 'scenefocus-seed42-recettes-verifiees.zip'
+          unzip -q scenefocus-seed42-runtime.zip -d delivery/candidate
+          unzip -q scenefocus-seed42-recettes-verifiees.zip -d delivery/proof
+          python scripts/verify_scientific_candidate.py delivery/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-postgres-receipt
+          run-id: 48481310119
+          github-token: ${{ github.token }}
+          path: delivery/postgres
+      - name: Build scientific supplement and validate PDF
+        run: |
+          python -m pip install reportlab pillow pypdf
+          python scripts/build_candidate_supplement.py
+          pdfinfo delivery/Complement_Scientifique_SceneFocus_AI.pdf
+          mkdir -p pdf-preview
+          pdftoppm -r 100 -png delivery/Complement_Scientifique_SceneFocus_AI.pdf pdf-preview/page
+          python -c "from pypdf import PdfReader; r=PdfReader('delivery/Complement_Scientifique_SceneFocus_AI.pdf'); assert 5<=len(r.pages)<=8 and all(p.extract_text().strip() for p in r.pages)"
+      - name: Record actual HTTPS application
+        run: |
+          python -m pip install playwright kagglehub
+          python -m playwright install --with-deps chromium
+          python scripts/record_candidate_demo.py
+      - name: Assemble candidate source and evidence archive
+        run: |
+          git archive --format=tar HEAD | tar -xf - -C delivery
+          cp docs/CANDIDATE_HANDOFF.md delivery/README_CANDIDAT.md
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,zipfile,subprocess
+          root=Path('delivery')
+          (root/'SOURCE_COMMIT.txt').write_text(subprocess.check_output(['git','rev-parse','HEAD'],text=True))
+          files=sorted(p for p in root.rglob('*') if p.is_file())
+          assert not any(p.name in {'.env','secrets.toml','kaggle.json'} for p in files)
+          (root/'MANIFEST_SHA256.txt').write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(root).as_posix()}\n' for p in files))
+          with zipfile.ZipFile('SceneFocus_AI_Dossier_Candidat.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob('*')):
+                  if p.is_file(): z.write(p,p.relative_to(root).as_posix())
+          with zipfile.ZipFile('SceneFocus_AI_Dossier_Candidat.zip') as z: assert z.testzip() is None
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-delivery-preview
+          path: |
+            delivery/Complement_Scientifique_SceneFocus_AI.pdf
+            delivery/demo/
+            pdf-preview/
+            SceneFocus_AI_Dossier_Candidat.zip
+          retention-days: 14
+      - name: Publish non-final candidate delivery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload scientific-candidate-seed42-bd3b78c delivery/Complement_Scientifique_SceneFocus_AI.pdf delivery/demo/SceneFocus_AI_Demonstration.mp4 SceneFocus_AI_Dossier_Candidat.zip

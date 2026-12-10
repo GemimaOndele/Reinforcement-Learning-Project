@@ -4,7 +4,12 @@ on:
     branches: [integration-candidate]
     paths:
       - '.github/workflows/candidate-delivery.yml'
+      - 'scripts/record_candidate_demo.py'
+      - 'scripts/build_candidate_supplement.py'
   workflow_dispatch:
+concurrency:
+  group: scenefocus-candidate-delivery
+  cancel-in-progress: false
 permissions:
   contents: write
   actions: read

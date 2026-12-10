@@ -1,4 +1,4 @@
-# SceneFocus AI — Proposition de cadrage à valider en équipe
+# SceneFocus AI — Cadrage validé par Gémima — sujet 2 REINFORCE
 ECE MSc2 IA — Sujet 2 REINFORCE — Rendu 24/12/2026, sans soutenance.
 
 ## Cas métier
@@ -14,7 +14,7 @@ La sélection séquentielle des régions par REINFORCE améliore-t-elle la class
 - Ne pas publier des données, identifiants ou images dont les droits ne permettent pas la redistribution.
 
 ## Méthode
-Classificateur commun pré-entraîné puis adapté aux six classes et figé. Gymnasium, six actions (haut/bas/gauche/droite/réduction/STOP), observation RGB 224×224. REINFORCE prioritaire ; DQN et SARSA comme comparateurs par précaution jusqu'à confirmation du périmètre du sujet 2. Reward dépendante du label uniquement durant l'entraînement ; pas de label pour guider les actions/arrêt à l'évaluation. Comparer CNN seul, recadrage central/aléatoire (contrôles proposés) et agents sur les mêmes données et budgets documentés. Mesurer accuracy, F1 macro, précision/rappel, convergence, nombre d'actions, latence, coût et erreurs. Ne pas supposer de gain avant expérimentation.
+Classificateur commun pré-entraîné puis adapté aux six classes et figé. Gymnasium, six actions (haut/bas/gauche/droite/réduction/STOP), observation RGB 224×224. Selon la consigne orale de l'enseignante rapportée par Gémima le 08/12/2026, REINFORCE est le seul algorithme RL choisi. DQN et SARSA sont uniquement des comparateurs facultatifs, à écarter si leur réalisation compromet le cœur du projet. Reward dépendante du label uniquement durant l'entraînement ; pas de label pour guider les actions/arrêt à l'évaluation. Comparer obligatoirement CNN seul et CNN + REINFORCE sur les mêmes données ; ajouter recadrage central/aléatoire comme contrôles simples, puis éventuellement DQN/SARSA sous budget documenté. Mesurer accuracy, F1 macro, précision/rappel, convergence, nombre d'actions, latence, coût et erreurs. Ne pas supposer de gain avant expérimentation.
 
 ## MVP proposé (Streamlit)
 1. Import d'une ou plusieurs photos, catégorie attendue facultative.

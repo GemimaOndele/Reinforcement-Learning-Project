@@ -1,0 +1,45 @@
+name: R4 publier les résultats d'évaluation
+# Copie les tableaux, le résumé et les figures d'un run « R4 évaluation » réussi
+# dans docs/r4/ (les prédictions par image restent dans l'artefact).
+on:
+  push:
+    branches: [R4-sarsa-evaluation]
+    paths:
+      - '.github/workflows/r4-publish-results.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Identifiant du run R4 évaluation'
+        required: true
+permissions:
+  contents: write
+  actions: read
+env:
+  RUN_ID: ${{ github.event.inputs.run_id || '48547512163' }}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: r4-evaluation-results
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+          path: r4-results
+      - name: Copier les résultats publiables
+        run: |
+          mkdir -p docs/r4/figures
+          cp r4-results/r4_summary.json r4-results/robustness_table.csv r4-results/robustness_table.md docs/r4/
+          cp r4-results/figures/*.png docs/r4/figures/
+          echo "Run source : https://github.com/${{ github.repository }}/actions/runs/$RUN_ID" > docs/r4/SOURCE.md
+          ls -la docs/r4 docs/r4/figures
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add docs/r4
+          git diff --cached --quiet && echo "rien à publier" && exit 0
+          git commit -m "docs(R4): résultats réels de l'évaluation (run $RUN_ID)"
+          git push

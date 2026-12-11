@@ -418,3 +418,15 @@ def test_since_best_patience_does_not_reset_on_sub_best_recovery():
 def test_no_improvement_mode_rejects_unknown_values(mode):
     with pytest.raises(ValueError, match="no_improvement_mode"):
         make_env(no_improvement_mode=mode)
+
+
+def test_initial_window_ratio_one_starts_from_the_full_image():
+    image = np.arange(60 * 100 * 3, dtype=np.uint8).reshape(60, 100, 3)
+    env = RegionSelectionEnv(
+        [image], FixedClassifier(), initial_window_ratio=1.0
+    )
+    observation, info = env.reset(seed=42)
+    assert info["window_xyxy"] == (0, 0, 100, 60)
+    assert info["best_window_xyxy"] == (0, 0, 100, 60)
+    assert observation.shape == (224, 224, 3)
+    assert observation.dtype == np.uint8

@@ -1,4 +1,4 @@
-"""Train ResNet18 and select the best checkpoint using validation accuracy."""
+"""Train ResNet18 with region-aware crops and select by validation macro F1."""
 import argparse,csv,json,random,sys
 from pathlib import Path
 import numpy as np,torch

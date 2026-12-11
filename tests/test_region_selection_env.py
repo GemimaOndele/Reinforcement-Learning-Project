@@ -63,7 +63,9 @@ def test_stop_terminates_and_uses_label_only_for_training_reward():
     env.reset(seed=1, options={"image_index": 0})
     _, reward, terminated, truncated, info = env.step(int(Action.STOP))
     assert terminated is True and truncated is False
-    assert reward == pytest.approx(0.19)
+    # No terminal bonus unless the selected crop beats the full image.
+    assert reward == pytest.approx(-0.01)
+    assert info["best_score"] == pytest.approx(info["baseline_score"])
     assert "label" not in info
 
 
@@ -438,3 +440,39 @@ def test_initial_window_ratio_one_starts_from_the_full_image():
     assert info["best_window_xyxy"] == (0, 0, 100, 60)
     assert observation.shape == (224, 224, 3)
     assert observation.dtype == np.uint8
+
+
+class MeanClassifier:
+    def predict(self, image_rgb):
+        score = float(image_rgb.mean() / 255.0)
+        return np.asarray([score, 1.0 - score, 0, 0, 0, 0], dtype=np.float32)
+
+
+def test_immediate_stop_is_not_rewarded_when_crop_underperforms_full_image():
+    image = np.full((100, 100, 3), 255, dtype=np.uint8)
+    image[20:80, 20:80] = 0
+    env = RegionSelectionEnv(
+        [image], MeanClassifier(), initial_window_ratio=0.6,
+        reward_mode="confidence", terminal_bonus=0.2, step_cost=0.01,
+    )
+    env.reset(seed=42)
+    _, reward, terminated, truncated, info = env.step(int(Action.STOP))
+    assert terminated and not truncated
+    assert info["baseline_score"] > info["best_score"]
+    assert reward == pytest.approx(-0.01)
+
+
+def test_terminal_bonus_requires_improvement_over_full_image():
+    image = np.zeros((100, 100, 3), dtype=np.uint8)
+    image[:, 50:] = 255
+    env = RegionSelectionEnv(
+        [image], BrightRegionClassifier(), initial_window_ratio=0.75,
+        reward_mode="confidence", terminal_bonus=0.2, step_cost=0.01,
+    )
+    env.reset(seed=7)
+    _, _, terminated, truncated, _ = env.step(int(Action.RIGHT))
+    assert not terminated and not truncated
+    _, reward, terminated, truncated, info = env.step(int(Action.STOP))
+    assert terminated and not truncated
+    assert info["best_score"] > info["baseline_score"]
+    assert reward > -0.01

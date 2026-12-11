@@ -265,6 +265,7 @@ def main():
               "train_reward_mode": args.train_reward_mode,
               "exploration_v2": args.exploration_v2, "environment_kwargs": {k:v for k,v in common.items() if k not in ("data_root","manifest_path","checkpoint_path")},
               "entropy_coef": args.entropy_coef if args.exploration_v2 else 0.0,
+              "episodes": args.episodes, "classifier_calls_at_reset": 2,
               "gpu": torch.cuda.get_device_name(torch.device(args.device)) if args.device.startswith("cuda") else None,
               "torch_version": str(torch.__version__), "training_seconds": train_seconds,
               "classifier_sha256": sha256(args.classifier), "manifest_sha256": sha256(args.manifest),

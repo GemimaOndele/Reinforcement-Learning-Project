@@ -63,7 +63,9 @@ def test_stop_terminates_and_uses_label_only_for_training_reward():
     env.reset(seed=1, options={"image_index": 0})
     _, reward, terminated, truncated, info = env.step(int(Action.STOP))
     assert terminated is True and truncated is False
-    assert reward == pytest.approx(0.19)
+    # No terminal bonus unless the selected crop beats the full image.
+    assert reward == pytest.approx(-0.01)
+    assert info["best_score"] == pytest.approx(info["baseline_score"])
     assert "label" not in info
 
 
@@ -162,12 +164,16 @@ def test_dictionary_classifier_rejects_mismatched_class_names():
         env.reset(seed=42)
 
 
-def test_manifest_factory_uses_labels_only_for_training(tmp_path):
+def test_manifest_factory_uses_r2_manifest_and_class_order(tmp_path):
     import csv
     from PIL import Image
     from src.environment import create_env_from_manifest
 
     names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+
+    class R2ContractClassifier(FixedClassifier):
+        class_names = list(names)
+
     rows = []
     for index, name in enumerate(names):
         image_path = tmp_path / f"{name}.png"
@@ -177,27 +183,31 @@ def test_manifest_factory_uses_labels_only_for_training(tmp_path):
             "label": name,
             "split": "train",
             "source": "seg_train",
+            "sha256": f"{index:064x}",
         })
         rows.append({
             "filepath": image_path.name,
             "label": name,
             "split": "validation",
             "source": "seg_train",
+            "sha256": f"{index:064x}",
         })
     manifest = tmp_path / "manifest.csv"
     with manifest.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split", "source"])
+        writer = csv.DictWriter(
+            stream, fieldnames=["filepath", "label", "split", "source", "sha256"]
+        )
         writer.writeheader()
         writer.writerows(rows)
 
     train_env = create_env_from_manifest(
-        tmp_path, manifest, classifier=FixedClassifier(), split="train"
+        tmp_path, manifest, classifier=R2ContractClassifier(), split="train"
     )
     assert train_env.reward_mode == "label"
     assert train_env.labels.tolist() == list(range(6))
 
     validation_env = create_env_from_manifest(
-        tmp_path, manifest, classifier=FixedClassifier(), split="validation"
+        tmp_path, manifest, classifier=R2ContractClassifier(), split="validation"
     )
     assert validation_env.reward_mode == "confidence"
     assert validation_env.labels is None
@@ -376,7 +386,7 @@ def test_rgb_rejects_non_finite_float_pixels(pixel):
 
 def test_consecutive_no_improvement_patience_resets_when_score_recovers():
     env = make_env(no_improvement_patience=2, no_improvement_mode="consecutive")
-    scores = iter([0.50, 0.60, 0.55, 0.58])
+    scores = iter([0.45, 0.50, 0.60, 0.55, 0.58])
     def predict_with_scores(observation):
         value = next(scores)
         return np.asarray([value, 1.0 - value, 0, 0, 0, 0], dtype=np.float32)
@@ -397,7 +407,7 @@ def test_consecutive_no_improvement_patience_resets_when_score_recovers():
 
 def test_since_best_patience_does_not_reset_on_sub_best_recovery():
     env = make_env(no_improvement_patience=2, no_improvement_mode="since_best")
-    scores = iter([0.50, 0.60, 0.55, 0.58])
+    scores = iter([0.45, 0.50, 0.60, 0.55, 0.58])
 
     def predict_with_scores(observation):
         value = next(scores)
@@ -418,3 +428,51 @@ def test_since_best_patience_does_not_reset_on_sub_best_recovery():
 def test_no_improvement_mode_rejects_unknown_values(mode):
     with pytest.raises(ValueError, match="no_improvement_mode"):
         make_env(no_improvement_mode=mode)
+
+
+def test_initial_window_ratio_one_starts_from_the_full_image():
+    image = np.arange(60 * 100 * 3, dtype=np.uint8).reshape(60, 100, 3)
+    env = RegionSelectionEnv(
+        [image], FixedClassifier(), initial_window_ratio=1.0
+    )
+    observation, info = env.reset(seed=42)
+    assert info["window_xyxy"] == (0, 0, 100, 60)
+    assert info["best_window_xyxy"] == (0, 0, 100, 60)
+    assert observation.shape == (224, 224, 3)
+    assert observation.dtype == np.uint8
+
+
+class MeanClassifier:
+    def predict(self, image_rgb):
+        score = float(image_rgb.mean() / 255.0)
+        return np.asarray([0.5 + 0.5 * score, 0.5 - 0.5 * score, 0, 0, 0, 0], dtype=np.float32)
+
+
+def test_immediate_stop_is_not_rewarded_when_crop_underperforms_full_image():
+    image = np.full((100, 100, 3), 255, dtype=np.uint8)
+    image[20:80, 20:80] = 0
+    env = RegionSelectionEnv(
+        [image], MeanClassifier(), initial_window_ratio=0.6,
+        reward_mode="confidence", terminal_bonus=0.2, step_cost=0.01,
+    )
+    env.reset(seed=42)
+    _, reward, terminated, truncated, info = env.step(int(Action.STOP))
+    assert terminated and not truncated
+    assert info["baseline_score"] > info["best_score"]
+    assert reward == pytest.approx(-0.01)
+
+
+def test_terminal_bonus_requires_improvement_over_full_image():
+    image = np.zeros((100, 100, 3), dtype=np.uint8)
+    image[:, 50:] = 255
+    env = RegionSelectionEnv(
+        [image], BrightRegionClassifier(), initial_window_ratio=0.75,
+        reward_mode="confidence", terminal_bonus=0.2, step_cost=0.01,
+    )
+    env.reset(seed=7)
+    _, _, terminated, truncated, _ = env.step(int(Action.RIGHT))
+    assert not terminated and not truncated
+    _, reward, terminated, truncated, info = env.step(int(Action.STOP))
+    assert terminated and not truncated
+    assert info["best_score"] > info["baseline_score"]
+    assert reward > -0.01

@@ -40,6 +40,8 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         reward_mode: str = "confidence",
         no_improvement_patience: int | None = None,
         no_improvement_mode: str = "since_best",
+        relative_reward: bool = False,
+        enforce_action_mask: bool = False,
     ) -> None:
         super().__init__()
         if len(images) == 0:
@@ -97,6 +99,10 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         self.step_cost = step_cost
         self.terminal_bonus = terminal_bonus
         self.reward_mode = reward_mode
+        self.relative_reward = relative_reward
+        self.enforce_action_mask = enforce_action_mask
+        if relative_reward and initial_window_ratio != 1.0:
+            raise ValueError("Relative v2 protocol requires full-frame initialization")
         self.no_improvement_patience = no_improvement_patience
         self.no_improvement_mode = no_improvement_mode
         self.action_space = spaces.Discrete(6)
@@ -158,6 +164,14 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             return float(probs[int(self.labels[self._image_index])])
         return float(probs.max())
 
+    def _full_image_observation(self) -> np.ndarray:
+        return np.asarray(
+            Image.fromarray(self._current_image).resize(
+                (self.observation_size, self.observation_size), Image.Resampling.BILINEAR
+            ),
+            dtype=np.uint8,
+        ).copy()
+
     def _info(self, action: int | None = None) -> dict[str, Any]:
         x0, y0, x1, y1 = self._window
         h, w = self._current_image.shape[:2]
@@ -168,6 +182,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             "classifier_probabilities": self._last_probs.copy(),
             "best_window_xyxy": self._best_window,
             "best_score": self._best_score,
+            "baseline_score": self._baseline_score,
             "no_improvement_steps": self._no_improvement_steps,
             "stop_reason": self._stop_reason,
             "trajectory": [dict(item) for item in self._trajectory],
@@ -196,16 +211,33 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         x0, y0 = (w - ww) // 2, (h - wh) // 2
         self._window = (x0, y0, x0 + ww, y0 + wh)
         self._steps, self._trajectory, self._episode_done = 0, [], False
+        # Compare candidate regions against the same image's full-frame score.
+        # This prevents a terminal bonus for an immediate, inferior STOP.
+        self._baseline_probs = self._predict(self._full_image_observation())
+        self._baseline_score = self._score(self._baseline_probs)
         obs = self._crop()
         self._last_probs = self._predict(obs)
         self._previous_score = self._score(self._last_probs)
-        self._best_score = self._previous_score
+        self._best_score = float(self._last_probs.max()) if self.relative_reward else self._previous_score
         self._best_window = self._window
         self._best_probs = self._last_probs.copy()
         self._no_improvement_steps = 0
         self._stop_reason = None
         self._trajectory.append({"step": 0, "action": "reset", "window_xyxy": self._window})
         return obs, self._info()
+
+    def action_mask(self) -> np.ndarray:
+        """Geometry-only mask. First STOP is blocked if a real move is possible."""
+        if self._episode_done:
+            raise RuntimeError("Reset before querying actions")
+        old = self._window
+        valid = np.ones(6, dtype=bool)
+        for action in list(Action)[:5]:
+            self._move(action)
+            valid[int(action)] = self._window != old
+            self._window = old
+        valid[5] = self._steps > 0 or not valid[:5].any()
+        return valid
 
     def _move(self, action: Action) -> None:
         h, w = self._current_image.shape[:2]
@@ -237,6 +269,8 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         if not self.action_space.contains(action):
             raise ValueError("action must be an integer in [0, 5]")
         action = Action(int(action))
+        if self.enforce_action_mask and not self.action_mask()[int(action)]:
+            raise ValueError("Invalid action for current geometry")
         self._steps += 1
         previous_score = self._previous_score
         requested_stop = action == Action.STOP
@@ -249,10 +283,11 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         visited_window = self._window
         reward = score - previous_score - self.step_cost
 
-        improved_best = score > self._best_score + 1e-12
+        rank = float(self._last_probs.max()) if self.relative_reward else score
+        improved_best = rank > self._best_score + 1e-12
         improved_previous = score > previous_score + 1e-12
         if improved_best:
-            self._best_score = score
+            self._best_score = rank
             self._best_window = self._window
             self._best_probs = self._last_probs.copy()
 
@@ -281,12 +316,21 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             self._last_probs = self._best_probs.copy()
             obs = self._crop()
             reward = self._best_score - previous_score - self.step_cost
-            if requested_stop or patience_stop:
+            if (requested_stop or patience_stop) and (
+                self._best_score > self._baseline_score + 1e-12
+            ):
+                reward += self.terminal_bonus
+            if self.relative_reward:
+                # The same confidence-only ROI rule is used on train/validation/test.
+                # Dense deltas telescope at gamma=1 to selected score - full score.
+                # Reward improvement relative to the CNN, not STOP itself.
+                reward = self._score(self._best_probs) - previous_score - self.step_cost
                 if self.reward_mode == "label":
-                    if int(self._last_probs.argmax()) == int(self.labels[self._image_index]):
-                        reward += self.terminal_bonus
+                    target = int(self.labels[self._image_index])
+                    gain = int(self._best_probs.argmax() == target) - int(self._baseline_probs.argmax() == target)
                 else:
-                    reward += self.terminal_bonus * self._best_score
+                    gain = float(self._best_probs.max() - self._baseline_probs.max())
+                reward += self.terminal_bonus * gain
             self._stop_reason = (
                 "agent_stop" if requested_stop
                 else "no_improvement" if patience_stop

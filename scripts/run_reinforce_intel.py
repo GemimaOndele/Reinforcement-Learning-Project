@@ -15,7 +15,7 @@ from sklearn.metrics import accuracy_score, f1_score
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.agents.reinforce import ReinforceAgent
+from src.agents.reinforce import ReinforceAgent, act_in_env
 
 CLASSES = ("buildings", "forest", "glacier", "mountain", "sea", "street")
 
@@ -72,7 +72,7 @@ def score_candidate(env, agent, rows, indices, seed, max_steps):
         obs, info = env.reset(seed=seed + index, options={"image_index": index})
         terminated = truncated = False
         for steps in range(1, max_steps + 1):
-            action = agent.act(obs, deterministic=True)
+            action = act_in_env(agent, obs, env, deterministic=True)
             obs, _, terminated, truncated, info = env.step(action)
             if terminated or truncated:
                 break
@@ -129,6 +129,8 @@ def main():
                         help="Reward utilisée sur train ; confidence est une ablation sans labels.")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--exploration-v2", action="store_true")
+    parser.add_argument("--entropy-coef", type=float, default=0.01)
     args = parser.parse_args()
     if min(args.episodes, args.batch_size, args.eval_episodes,
            args.eval_every_updates, args.max_steps) < 1 or args.validation_limit < 0:
@@ -152,6 +154,8 @@ def main():
                   manifest_path=str(args.manifest.resolve()),
                   checkpoint_path=str(args.classifier.resolve()),
                   max_steps=args.max_steps)
+    if args.exploration_v2:
+        common.update(initial_window_ratio=1.0, relative_reward=True, enforce_action_mask=True)
     train = create_env_from_manifest(**common, split="train", classifier=classifier,
                                       reward_mode=args.train_reward_mode)
     validation = create_env_from_manifest(**common, split="validation", classifier=classifier)
@@ -162,6 +166,11 @@ def main():
                 raise ValueError("Gymnasium observation/action contract mismatch")
             if any(k in info for k in ("label", "true_label", "target")):
                 raise ValueError("Label leaked in environment info")
+            if args.exploration_v2:
+                assert not env.action_mask()[5] and env.action_mask()[4]
+                _, _, terminated, truncated, _ = env.step(4)
+                if terminated or truncated:
+                    continue
             _, _, terminated, truncated, _ = env.step(5)
             if not terminated or truncated:
                 raise ValueError("STOP semantics mismatch")
@@ -199,6 +208,8 @@ def main():
            "--eval-every-updates", str(args.eval_every_updates),
            "--seed", str(args.seed), "--device", args.device,
            "--output-dir", str(args.output_dir.resolve())]
+    if args.exploration_v2:
+        cmd += ["--mask-invalid-actions", "--entropy-coef", str(args.entropy_coef)]
     started = time.monotonic()
     subprocess.run(cmd, check=True, cwd=ROOT)
     train_seconds = time.monotonic() - started
@@ -234,6 +245,8 @@ def main():
     report = {"seed": args.seed, "commit": commit, "device": args.device,
               "learning_rate": args.learning_rate, "gamma": args.gamma,
               "train_reward_mode": args.train_reward_mode,
+              "exploration_v2": args.exploration_v2, "environment_kwargs": {k:v for k,v in common.items() if k not in ("data_root","manifest_path","checkpoint_path")},
+              "entropy_coef": args.entropy_coef if args.exploration_v2 else 0.0,
               "gpu": torch.cuda.get_device_name(torch.device(args.device)) if args.device.startswith("cuda") else None,
               "torch_version": str(torch.__version__), "training_seconds": train_seconds,
               "classifier_sha256": sha256(args.classifier), "manifest_sha256": sha256(args.manifest),

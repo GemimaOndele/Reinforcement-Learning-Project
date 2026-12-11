@@ -1,0 +1,182 @@
+name: SceneFocus exploration v2
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths:
+      - '.github/workflows/exploration-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scenefocus-exploration-v2
+  cancel-in-progress: false
+env:
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  PYTHONUNBUFFERED: '1'
+  MPLBACKEND: Agg
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: test_history
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test_user -d test_history"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt
+      - name: Test integrated modules without overlays
+        env:
+          SCENEFOCUS_TEST_DATABASE_URL: postgresql://test_user:local_ci_only@localhost:5432/test_history
+        run: python -m pytest -q -rs
+  cnn:
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt kagglehub
+      - run: python scripts/download_intel_v2.py
+      - name: Rebuild latest R2 manifest and train region-aware CNN
+        run: |
+          mkdir -p cnn
+          python -m src.data.prepare_dataset --data-root "$INTEL_ROOT" --output cnn/data_manifest.csv --seed 42 --validation-fraction 0.2
+          python scripts/train_classifier.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --output cnn/resnet18_best.pt --seed 42 --epochs 10
+          python -m pip freeze > cnn/environment_versions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v2-cnn-frozen
+          path: cnn/
+          retention-days: 14
+          if-no-files-found: error
+  reinforce:
+    needs: cnn
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 43, 44]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-cnn-frozen
+          path: cnn
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt kagglehub
+      - run: python scripts/download_intel_v2.py
+      - name: Train masked REINFORCE and select on validation
+        run: |
+          python scripts/run_reinforce_intel.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --output-dir "rl" --exploration-v2 --entropy-coef 0.01 --seed "${{ matrix.seed }}" --episodes 5000 --batch-size 8 --eval-every-updates 125 --validation-limit 300 --validation-sample-seed 42 --device cpu
+          python -m pip freeze > rl/environment_versions.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v2-policy-seed-${{ matrix.seed }}
+          path: |
+            rl/best_reinforce_checkpoint.pt
+            rl/*.csv
+            rl/*.json
+            rl/environment_versions.txt
+          retention-days: 14
+  freeze:
+    needs: reinforce
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-cnn-frozen
+          path: frozen/cnn
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-policy-seed-42
+          path: frozen/seed_42
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-policy-seed-43
+          path: frozen/seed_43
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-policy-seed-44
+          path: frozen/seed_44
+      - run: python scripts/verify_v2_seed_set.py frozen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v2-validation-freeze
+          path: frozen/frozen_selection.json
+          retention-days: 14
+  r4:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 43, 44]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-cnn-frozen
+          path: cnn
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-policy-seed-${{ matrix.seed }}
+          path: rl
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2-validation-freeze
+          path: frozen
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt kagglehub
+      - run: python scripts/download_intel_v2.py
+      - name: Evaluate frozen models on all 3000 test images, six perturbations and two levels
+        run: |
+          python -m scripts.r4_evaluate --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --policy rl/best_reinforce_checkpoint.pt --output-dir "r4" --split test --grid --seed 42 --window-ratio .75 --max-steps 10 --device cpu --train-metrics rl/train_metrics.csv --eval-metrics rl/eval_metrics.csv
+          python -m pip freeze > r4/environment_versions.txt
+          cp frozen/frozen_selection.json r4/
+      - name: CNN official test metrics
+        if: matrix.seed == 42
+        run: python scripts/evaluate_classifier.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --checkpoint cnn/resnet18_best.pt --output r4/test_metrics.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v2-r4-test-seed-${{ matrix.seed }}
+          path: r4/
+          retention-days: 14

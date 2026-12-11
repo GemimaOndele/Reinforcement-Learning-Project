@@ -37,7 +37,7 @@ def test_summarize_episode_metrics_reports_cost_variability():
 
 
 def test_summarize_episode_metrics_rejects_inconsistent_call_counts():
-    with pytest.raises(ValueError, match="steps \+ 1"):
+    with pytest.raises(ValueError, match="steps \+ 2"):
         summarize_episode_metrics([{"steps": 2, "classifier_calls": 2}])
 
 

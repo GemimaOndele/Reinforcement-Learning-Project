@@ -56,5 +56,5 @@ def test_scene_classifier_rejects_incompatible_class_mapping(tmp_path, monkeypat
     make_checkpoint(checkpoint, class_names=["a", "b", "c", "d", "e", "f"])
     monkeypatch.setattr(classifier_module, "build_resnet18",
                         lambda *args, **kwargs: TinyLogitModel())
-    with pytest.raises(ValueError, match="shared six-class order"):
+    with pytest.raises(ValueError, match="Checkpoint class_names must match"):
         classifier_module.SceneClassifier(checkpoint, device="cpu")

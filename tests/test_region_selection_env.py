@@ -386,7 +386,7 @@ def test_rgb_rejects_non_finite_float_pixels(pixel):
 
 def test_consecutive_no_improvement_patience_resets_when_score_recovers():
     env = make_env(no_improvement_patience=2, no_improvement_mode="consecutive")
-    scores = iter([0.50, 0.60, 0.55, 0.58])
+    scores = iter([0.45, 0.50, 0.60, 0.55, 0.58])
     def predict_with_scores(observation):
         value = next(scores)
         return np.asarray([value, 1.0 - value, 0, 0, 0, 0], dtype=np.float32)
@@ -407,7 +407,7 @@ def test_consecutive_no_improvement_patience_resets_when_score_recovers():
 
 def test_since_best_patience_does_not_reset_on_sub_best_recovery():
     env = make_env(no_improvement_patience=2, no_improvement_mode="since_best")
-    scores = iter([0.50, 0.60, 0.55, 0.58])
+    scores = iter([0.45, 0.50, 0.60, 0.55, 0.58])
 
     def predict_with_scores(observation):
         value = next(scores)

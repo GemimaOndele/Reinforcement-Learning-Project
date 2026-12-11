@@ -1,5 +1,5 @@
 """Train ResNet18 with region-aware crops and select by validation macro F1."""
-import argparse,csv,json,random,sys
+import argparse,csv,hashlib,json,random,sys
 from pathlib import Path
 import numpy as np,torch
 from PIL import Image
@@ -8,6 +8,12 @@ from torch.utils.data import Dataset,DataLoader
 from torchvision import transforms
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from src.models.classifier import build_resnet18,MEAN,STD
+
+def sha256_file(path):
+    digest=hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda:stream.read(1024*1024),b""): digest.update(chunk)
+    return digest.hexdigest()
 class ManifestDataset(Dataset):
     def __init__(self,root,rows,mapping,training=False):
         self.root,self.rows,self.mapping=root,rows,mapping
@@ -39,6 +45,7 @@ def main():
     a=p.parse_args()
     if a.epochs<1 or a.batch_size<1:p.error("epochs and batch-size must be positive")
     random.seed(a.seed);np.random.seed(a.seed);torch.manual_seed(a.seed)
+    manifest_sha256=sha256_file(a.manifest)
     train,val=read_split(a.manifest,"train"),read_split(a.manifest,"validation")
     if not train or not val: raise ValueError("Manifest needs train and validation rows")
     classes=sorted({r["label"] for r in train})
@@ -67,7 +74,14 @@ def main():
                         "normalization":{"mean":list(MEAN),"std":list(STD)},"seed":a.seed,
                         "best_validation_accuracy":acc,"best_validation_macro_f1":row["val_macro_f1"],
                         "training_augmentation":"full_image_only" if a.full_image_only else "region_aware_random_resized_crop",
-                        "architecture":"resnet18"},a.output)
+                        "architecture":"resnet18","manifest_sha256":manifest_sha256},a.output)
     a.output.with_name("training_history.json").write_text(json.dumps(history,indent=2),encoding="utf-8")
+    metadata={"checkpoint":a.output.name,"checkpoint_sha256":sha256_file(a.output),
+              "manifest":a.manifest.name,"manifest_sha256":manifest_sha256,
+              "seed":a.seed,"epochs_requested":a.epochs,"batch_size":a.batch_size,
+              "learning_rate":a.learning_rate,
+              "training_augmentation":"full_image_only" if a.full_image_only else "region_aware_random_resized_crop",
+              "best_validation_macro_f1":best[0],"best_validation_accuracy":best[1]}
+    a.output.with_name("checkpoint_metadata.json").write_text(json.dumps(metadata,indent=2),encoding="utf-8")
     print(f"Best checkpoint: {a.output}")
 if __name__=="__main__":main()

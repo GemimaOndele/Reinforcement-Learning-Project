@@ -158,6 +158,14 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             return float(probs[int(self.labels[self._image_index])])
         return float(probs.max())
 
+    def _full_image_observation(self) -> np.ndarray:
+        return np.asarray(
+            Image.fromarray(self._current_image).resize(
+                (self.observation_size, self.observation_size), Image.Resampling.BILINEAR
+            ),
+            dtype=np.uint8,
+        ).copy()
+
     def _info(self, action: int | None = None) -> dict[str, Any]:
         x0, y0, x1, y1 = self._window
         h, w = self._current_image.shape[:2]
@@ -168,6 +176,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             "classifier_probabilities": self._last_probs.copy(),
             "best_window_xyxy": self._best_window,
             "best_score": self._best_score,
+            "baseline_score": self._baseline_score,
             "no_improvement_steps": self._no_improvement_steps,
             "stop_reason": self._stop_reason,
             "trajectory": [dict(item) for item in self._trajectory],
@@ -196,6 +205,10 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         x0, y0 = (w - ww) // 2, (h - wh) // 2
         self._window = (x0, y0, x0 + ww, y0 + wh)
         self._steps, self._trajectory, self._episode_done = 0, [], False
+        # Compare candidate regions against the same image's full-frame score.
+        # This prevents a terminal bonus for an immediate, inferior STOP.
+        self._baseline_probs = self._predict(self._full_image_observation())
+        self._baseline_score = self._score(self._baseline_probs)
         obs = self._crop()
         self._last_probs = self._predict(obs)
         self._previous_score = self._score(self._last_probs)
@@ -281,12 +294,10 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             self._last_probs = self._best_probs.copy()
             obs = self._crop()
             reward = self._best_score - previous_score - self.step_cost
-            if requested_stop or patience_stop:
-                if self.reward_mode == "label":
-                    if int(self._last_probs.argmax()) == int(self.labels[self._image_index]):
-                        reward += self.terminal_bonus
-                else:
-                    reward += self.terminal_bonus * self._best_score
+            if (requested_stop or patience_stop) and (
+                self._best_score > self._baseline_score + 1e-12
+            ):
+                reward += self.terminal_bonus
             self._stop_reason = (
                 "agent_stop" if requested_stop
                 else "no_improvement" if patience_stop

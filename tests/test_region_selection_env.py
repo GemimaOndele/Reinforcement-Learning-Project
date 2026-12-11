@@ -162,12 +162,16 @@ def test_dictionary_classifier_rejects_mismatched_class_names():
         env.reset(seed=42)
 
 
-def test_manifest_factory_uses_labels_only_for_training(tmp_path):
+def test_manifest_factory_uses_r2_manifest_and_class_order(tmp_path):
     import csv
     from PIL import Image
     from src.environment import create_env_from_manifest
 
     names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+
+    class R2ContractClassifier(FixedClassifier):
+        class_names = list(names)
+
     rows = []
     for index, name in enumerate(names):
         image_path = tmp_path / f"{name}.png"
@@ -177,27 +181,31 @@ def test_manifest_factory_uses_labels_only_for_training(tmp_path):
             "label": name,
             "split": "train",
             "source": "seg_train",
+            "sha256": f"{index:064x}",
         })
         rows.append({
             "filepath": image_path.name,
             "label": name,
             "split": "validation",
             "source": "seg_train",
+            "sha256": f"{index:064x}",
         })
     manifest = tmp_path / "manifest.csv"
     with manifest.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split", "source"])
+        writer = csv.DictWriter(
+            stream, fieldnames=["filepath", "label", "split", "source", "sha256"]
+        )
         writer.writeheader()
         writer.writerows(rows)
 
     train_env = create_env_from_manifest(
-        tmp_path, manifest, classifier=FixedClassifier(), split="train"
+        tmp_path, manifest, classifier=R2ContractClassifier(), split="train"
     )
     assert train_env.reward_mode == "label"
     assert train_env.labels.tolist() == list(range(6))
 
     validation_env = create_env_from_manifest(
-        tmp_path, manifest, classifier=FixedClassifier(), split="validation"
+        tmp_path, manifest, classifier=R2ContractClassifier(), split="validation"
     )
     assert validation_env.reward_mode == "confidence"
     assert validation_env.labels is None

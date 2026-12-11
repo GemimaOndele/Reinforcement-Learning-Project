@@ -160,3 +160,29 @@ python scripts/evaluate_region_selection.py \
 ```
 
 Chaque seed produit `evaluation_seed_<N>.json`; l'agrégat `seed_summary.json` contient moyenne et écart-type. Les empreintes SHA-256 du manifeste, du classificateur et de chaque politique identifient les artefacts exacts. Le split test ne doit jamais servir à choisir le checkpoint, les hyperparamètres ou la stratégie d'arrêt. Les temps dépendent du matériel et doivent être rapportés avec son identification. Les images et checkpoints restent locaux et ne doivent pas être commités.
+
+
+## Ablation de la fenêtre initiale (point de revue R4)
+
+Le réglage historique `initial_window_ratio=0.75` démarre sur un recadrage central : l'agent ne peut ensuite que déplacer ou réduire cette fenêtre, jamais retrouver l'image complète. Il faut donc le comparer à une initialisation plein cadre avant de conclure que la politique améliore (ou dégrade) le CNN seul.
+
+Pour une expérience contrôlée, construire deux environnements identiques à l'exception de ce paramètre :
+
+```python
+env_center = create_env_from_manifest(
+    data_root="data",
+    manifest_path="outputs/data_manifest.csv",
+    checkpoint_path="outputs/resnet18_best.pt",
+    split="train",
+    initial_window_ratio=0.75,
+)
+env_full = create_env_from_manifest(
+    data_root="data",
+    manifest_path="outputs/data_manifest.csv",
+    checkpoint_path="outputs/resnet18_best.pt",
+    split="train",
+    initial_window_ratio=1.0,
+)
+```
+
+Avec `initial_window_ratio=1.0`, la première observation correspond à l'image entière redimensionnée. L'action SHRINK permet ensuite d'explorer des sous-régions tout en conservant les six actions prévues. Ce réglage est une ablation expérimentale, pas un changement silencieux du défaut : consigner le ratio dans chaque configuration/checkpoint et comparer les variantes sur validation avant de verrouiller le test.

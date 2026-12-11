@@ -29,8 +29,9 @@ def test_manifest_removes_byte_identical_training_duplicates_and_keeps_official_
         image = Image.new("RGB", (16, 16), color=(index * 20, 10, 10))
         image.save(train_dir / "duplicate.jpg")
         image.save(test_dir / "official.jpg")
-        Image.new("RGB", (16, 16), color=(index * 20, 50, 90)).save(train_dir / "second.jpg")
-        Image.new("RGB", (16, 16), color=(index * 20, 90, 50)).save(train_dir / "third.jpg")
+        for variant in range(1, 6):
+            color = (index * 20, variant * 30, 250 - variant * 30)
+            Image.new("RGB", (16, 16), color=color).save(train_dir / f"unique_{variant}.jpg")
 
     rows = build_manifest(tmp_path, seed=42)
     train = [row for row in rows if row["split"] == "train"]

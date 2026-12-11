@@ -445,7 +445,7 @@ def test_initial_window_ratio_one_starts_from_the_full_image():
 class MeanClassifier:
     def predict(self, image_rgb):
         score = float(image_rgb.mean() / 255.0)
-        return np.asarray([score, 1.0 - score, 0, 0, 0, 0], dtype=np.float32)
+        return np.asarray([0.5 + 0.5 * score, 0.5 - 0.5 * score, 0, 0, 0, 0], dtype=np.float32)
 
 
 def test_immediate_stop_is_not_rewarded_when_crop_underperforms_full_image():

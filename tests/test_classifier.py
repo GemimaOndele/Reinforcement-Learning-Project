@@ -58,3 +58,18 @@ def test_scene_classifier_rejects_incompatible_class_mapping(tmp_path, monkeypat
                         lambda *args, **kwargs: TinyLogitModel())
     with pytest.raises(ValueError, match="Checkpoint class_names must match"):
         classifier_module.SceneClassifier(checkpoint, device="cpu")
+
+
+def test_evaluation_rejects_manifest_checkpoint_mismatch(tmp_path):
+    from scripts.evaluate_classifier import verify_checkpoint_manifest
+    checkpoint = tmp_path / "checkpoint.pt"
+    torch.save({"manifest_sha256": "a" * 64}, checkpoint)
+    with pytest.raises(ValueError, match="Manifest SHA-256 does not match"):
+        verify_checkpoint_manifest(checkpoint, "b" * 64)
+
+
+def test_evaluation_accepts_matching_manifest_checkpoint(tmp_path):
+    from scripts.evaluate_classifier import verify_checkpoint_manifest
+    checkpoint = tmp_path / "checkpoint.pt"
+    torch.save({"manifest_sha256": "a" * 64}, checkpoint)
+    assert verify_checkpoint_manifest(checkpoint, "a" * 64) == "a" * 64

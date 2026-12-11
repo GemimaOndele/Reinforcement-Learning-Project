@@ -25,6 +25,8 @@ class ReinforceConfig:
     normalize_advantages: bool = True
     hidden_dim: int = 256
     device: str = "cpu"
+    entropy_coef: float = 0.0
+    mask_invalid_actions: bool = False
 
     def __post_init__(self) -> None:
         if self.num_actions <= 1:
@@ -33,6 +35,8 @@ class ReinforceConfig:
             raise ValueError("learning_rate doit être fini et strictement positif.")
         if not math.isfinite(self.gamma) or not 0.0 <= self.gamma <= 1.0:
             raise ValueError("gamma doit être fini et compris entre 0 et 1.")
+        if not math.isfinite(self.entropy_coef) or self.entropy_coef < 0:
+            raise ValueError("entropy_coef must be finite and nonnegative")
         if self.hidden_dim <= 0:
             raise ValueError("hidden_dim doit être strictement positif.")
 
@@ -42,10 +46,13 @@ class Trajectory:
     observations: list[np.ndarray]
     actions: list[int]
     rewards: list[float]
+    masks: list[np.ndarray] | None = None
 
     def __post_init__(self) -> None:
         if not (len(self.observations) == len(self.actions) == len(self.rewards)):
             raise ValueError("Une trajectoire doit avoir autant d'états, actions et récompenses.")
+        if self.masks is not None and len(self.masks) != len(self.actions):
+            raise ValueError("Each action needs its original mask")
         if not self.actions:
             raise ValueError("Une trajectoire vide ne peut pas être optimisée.")
         if any(not isinstance(action, (int, np.integer)) or action < 0
@@ -120,14 +127,26 @@ class ReinforceAgent:
             self.policy.parameters(), lr=self.config.learning_rate
         )
 
-    def action_distribution(self, observation: np.ndarray | torch.Tensor) -> Categorical:
+    def _distribution(self, logits, mask=None):
+        if self.config.mask_invalid_actions and mask is None:
+            raise ValueError("Masked policy requires action mask")
+        if mask is not None:
+            mask = torch.as_tensor(np.asarray(mask), dtype=torch.bool, device=self.device)
+            if mask.ndim == 1:
+                mask = mask.unsqueeze(0)
+            if mask.shape != logits.shape or not mask.any(dim=-1).all():
+                raise ValueError("Invalid action mask")
+            logits = logits.masked_fill(~mask, torch.finfo(logits.dtype).min)
+        return Categorical(logits=logits)
+
+    def action_distribution(self, observation: np.ndarray | torch.Tensor, mask=None) -> Categorical:
         state = _to_chw_float(observation).unsqueeze(0).to(self.device)
-        return Categorical(logits=self.policy(state))
+        return self._distribution(self.policy(state), mask)
 
     @torch.no_grad()
-    def act(self, observation: np.ndarray | torch.Tensor, deterministic: bool = False) -> int:
+    def act(self, observation: np.ndarray | torch.Tensor, deterministic: bool = False, mask=None) -> int:
         """Échantillonne pendant le train ; argmax pour l'évaluation."""
-        distribution = self.action_distribution(observation)
+        distribution = self.action_distribution(observation, mask)
         if deterministic:
             return int(distribution.logits.argmax(dim=-1).item())
         return int(distribution.sample().item())
@@ -163,11 +182,17 @@ class ReinforceAgent:
             if std > 1e-8:
                 flat_advantages = (flat_advantages - flat_advantages.mean()) / (std + 1e-8)
 
-        log_probabilities = []
+        log_probabilities, entropies = [], []
         for trajectory in trajectories:
             states = torch.stack([_to_chw_float(obs) for obs in trajectory.observations]).to(self.device)
             actions = torch.as_tensor(trajectory.actions, dtype=torch.long, device=self.device)
-            log_probabilities.append(Categorical(logits=self.policy(states)).log_prob(actions))
+            distribution = self._distribution(self.policy(states), trajectory.masks)
+            if trajectory.masks is not None:
+                masks = torch.as_tensor(np.asarray(trajectory.masks), dtype=torch.bool, device=self.device)
+                if not masks.gather(1, actions[:, None]).all():
+                    raise ValueError("Trajectory contains a masked action")
+            log_probabilities.append(distribution.log_prob(actions))
+            entropies.append(distribution.entropy())
 
         # Une moyenne sur toutes les transitions évite de donner le même poids
         # à chaque épisode lorsque leurs longueurs sont différentes.
@@ -177,6 +202,7 @@ class ReinforceAgent:
             * flat_advantages.to(self.device).detach()
         ).mean()
 
+        loss = loss - self.config.entropy_coef * torch.cat(entropies).mean()
         self.optimizer.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(self.policy.parameters(), max_norm=1.0)
@@ -203,3 +229,10 @@ class ReinforceAgent:
         if "optimizer_state_dict" in checkpoint:
             agent.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
         return agent
+
+
+def act_in_env(agent, observation, env, deterministic=False):
+    """Central dispatch: old policies retain original action API; v2 requires masks."""
+    if getattr(getattr(agent, "config", None), "mask_invalid_actions", False):
+        return agent.act(observation, deterministic=deterministic, mask=env.action_mask())
+    return agent.act(observation, deterministic=deterministic)

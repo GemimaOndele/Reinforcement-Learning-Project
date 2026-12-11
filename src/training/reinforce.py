@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 import numpy as np
-from src.agents.reinforce import ReinforceAgent, Trajectory
+from src.agents.reinforce import ReinforceAgent, Trajectory, act_in_env
 
 
 @dataclass
@@ -23,17 +23,20 @@ def collect_episode(
     """Collecte un épisode complet ; aucune étiquette n'est transmise à l'agent."""
     observation, _info = env.reset(seed=seed)
     observations, actions, rewards = [], [], []
+    masks = [] if getattr(getattr(agent, "config", None), "mask_invalid_actions", False) else None
     total_reward = 0.0
     terminated = truncated = False
     while not (terminated or truncated):
-        action = agent.act(observation, deterministic=deterministic)
+        if masks is not None:
+            masks.append(env.action_mask().copy())
+        action = act_in_env(agent, observation, env, deterministic)
         next_observation, reward, terminated, truncated, _info = env.step(action)
         observations.append(np.asarray(observation).copy())
         actions.append(action)
         rewards.append(float(reward))
         total_reward += float(reward)
         observation = next_observation
-    return Trajectory(observations, actions, rewards), total_reward
+    return Trajectory(observations, actions, rewards, masks), total_reward
 
 
 def train_reinforce(

@@ -1,43 +1,115 @@
-"""Build a reproducible manifest; keep seg_test untouched."""
-import argparse, csv
+"""Build a reproducible, content-deduplicated Intel manifest."""
+import argparse
+import csv
+import hashlib
 from pathlib import Path
 from sklearn.model_selection import train_test_split
-EXTENSIONS={".jpg",".jpeg",".png",".bmp",".webp"}
-def scan(root,folder,split):
-    base=root/folder
-    if not base.is_dir(): raise FileNotFoundError(base)
-    # Kaggle ZIPs commonly contain seg_train/seg_train/<class> and
-    # seg_test/seg_test/<class>; also accept the flattened layout.
-    nested=base/folder
-    if nested.is_dir(): base=nested
-    rows=[]
-    for c in sorted(p for p in base.iterdir() if p.is_dir()):
-        for f in sorted(c.rglob("*")):
-            if f.is_file() and f.suffix.lower() in EXTENSIONS:
-                rows.append({"filepath":f.relative_to(root).as_posix(),"label":c.name,"split":split,"source":folder})
-    if not rows: raise ValueError(f"No images found in {base}")
+
+EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+CLASSES = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def scan(root, folder, split):
+    root = Path(root).resolve()
+    base = root / folder
+    if not base.is_dir():
+        raise FileNotFoundError(base)
+    nested = base / folder
+    if nested.is_dir():
+        base = nested
+    rows = []
+    for class_dir in sorted(path for path in base.iterdir() if path.is_dir()):
+        for path in sorted(class_dir.rglob("*")):
+            if path.is_file() and path.suffix.lower() in EXTENSIONS:
+                rows.append({
+                    "filepath": path.resolve().relative_to(root).as_posix(),
+                    "label": class_dir.name, "split": split, "source": folder,
+                    "sha256": sha256_file(path),
+                })
+    if not rows:
+        raise ValueError(f"No images found in {base}")
     return rows
-def build_manifest(root,validation_fraction=0.2,seed=42):
-    if not 0<validation_fraction<1: raise ValueError("validation_fraction must be between 0 and 1")
-    train,test=scan(root,"seg_train","train"),scan(root,"seg_test","test")
-    classes=sorted({r["label"] for r in train})
-    if len(classes)!=6 or {r["label"] for r in test}!=set(classes):
+
+
+def build_manifest(root, validation_fraction=0.2, seed=42):
+    """Keep official test rows; exclude byte-identical copies from training."""
+    root = Path(root).resolve()
+    if not 0 < validation_fraction < 1:
+        raise ValueError("validation_fraction must be between 0 and 1")
+    train_all = scan(root, "seg_train", "train")
+    test = scan(root, "seg_test", "test")
+
+    labels_by_hash = {}
+    for row in train_all + test:
+        previous = labels_by_hash.setdefault(row["sha256"], row["label"])
+        if previous != row["label"]:
+            raise ValueError(
+                f"Identical image content has conflicting labels: {previous!r} and "
+                f"{row['label']!r} ({row['sha256']})"
+            )
+
+    test_hashes = {row["sha256"] for row in test}
+    seen = set()
+    train = []
+    for row in sorted(train_all, key=lambda item: (item["label"], item["filepath"])):
+        digest = row["sha256"]
+        if digest in test_hashes or digest in seen:
+            continue
+        seen.add(digest)
+        train.append(row)
+
+    classes = sorted({row["label"] for row in train})
+    if tuple(classes) != CLASSES or {row["label"] for row in test} != set(CLASSES):
         raise ValueError(f"Expected matching six classes; train={classes}")
-    ti,vi=train_test_split(range(len(train)),test_size=validation_fraction,random_state=seed,
-                           stratify=[r["label"] for r in train])
-    rows=[train[i] for i in ti]+[{**train[i],"split":"validation"} for i in vi]+test
-    paths={s:{r["filepath"] for r in rows if r["split"]==s} for s in ("train","validation","test")}
-    if paths["train"]&paths["validation"] or (paths["train"]|paths["validation"])&paths["test"]:
-        raise RuntimeError("Data leakage detected")
-    return sorted(rows,key=lambda r:(r["split"],r["label"],r["filepath"]))
+    counts = {name: sum(row["label"] == name for row in train) for name in CLASSES}
+    if min(counts.values()) < 2:
+        raise ValueError(f"Need at least two unique training images per class: {counts}")
+
+    train_idx, val_idx = train_test_split(
+        range(len(train)), test_size=validation_fraction, random_state=seed,
+        stratify=[row["label"] for row in train],
+    )
+    rows = ([train[i] for i in train_idx]
+            + [{**train[i], "split": "validation"} for i in val_idx]
+            + test)
+    paths = {s: {r["filepath"] for r in rows if r["split"] == s}
+             for s in ("train", "validation", "test")}
+    hashes = {s: {r["sha256"] for r in rows if r["split"] == s}
+              for s in ("train", "validation", "test")}
+    if paths["train"] & paths["validation"] or (paths["train"] | paths["validation"]) & paths["test"]:
+        raise RuntimeError("Path leakage detected")
+    if hashes["train"] & hashes["validation"] or (hashes["train"] | hashes["validation"]) & hashes["test"]:
+        raise RuntimeError("Content-hash leakage detected")
+    return sorted(rows, key=lambda r: (r["split"], r["label"], r["filepath"]))
+
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--data-root",type=Path,required=True)
-    p.add_argument("--output",type=Path,default=Path("outputs/data_manifest.csv"))
-    p.add_argument("--validation-fraction",type=float,default=.2);p.add_argument("--seed",type=int,default=42)
-    a=p.parse_args();rows=build_manifest(a.data_root,a.validation_fraction,a.seed)
-    a.output.parent.mkdir(parents=True,exist_ok=True)
-    with a.output.open("w",newline="",encoding="utf-8") as f:
-        w=csv.DictWriter(f,fieldnames=["filepath","label","split","source"]);w.writeheader();w.writerows(rows)
-    for s in ("train","validation","test"): print(f"{s}: {sum(r['split']==s for r in rows)} images")
-    print(f"Manifest: {a.output}")
-if __name__=="__main__": main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=Path("outputs/data_manifest.csv"))
+    parser.add_argument("--validation-fraction", type=float, default=0.2)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+    rows = build_manifest(args.data_root, args.validation_fraction, args.seed)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split", "source", "sha256"])
+        writer.writeheader()
+        writer.writerows(rows)
+    for split in ("train", "validation", "test"):
+        subset = [row for row in rows if row["split"] == split]
+        print(f"{split}: {len(subset)} images / {len({r['label'] for r in subset})} classes")
+    print("Exact-content hashes: no overlap between train, validation and test.")
+    print(f"Manifest: {args.output}")
+
+
+if __name__ == "__main__":
+    main()

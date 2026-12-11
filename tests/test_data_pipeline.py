@@ -1,10 +1,11 @@
+import hashlib
 from pathlib import Path
 from PIL import Image
 from src.data.prepare_dataset import build_manifest
 def make_image(path:Path):
     path.parent.mkdir(parents=True,exist_ok=True)
-    value=sum(path.as_posix().encode("utf-8")) % 255
-    Image.new("RGB",(16,16),color=(value,value//2,value//3)).save(path)
+    color=tuple(hashlib.sha256(path.as_posix().encode("utf-8")).digest()[:3])
+    Image.new("RGB",(16,16),color=color).save(path)
 def test_manifest_split_is_reproducible_and_disjoint(tmp_path):
     classes=["buildings","forest","glacier","mountain","sea","street"]
     for name in classes:

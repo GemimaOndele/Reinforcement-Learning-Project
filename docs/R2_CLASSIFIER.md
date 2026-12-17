@@ -41,3 +41,14 @@ Entrée : image PIL ou tableau NumPy RGB `uint8`/numérique fini dans [0, 255], 
 python -m pytest -q tests/test_data_pipeline.py tests/test_classifier.py
 python -m compileall -q src scripts tests
 ```
+
+
+## Analyse exploratoire (EDA)
+
+Le rapport vérifié et les graphiques sont disponibles ici :
+- [Rapport EDA détaillé](EDA_R2.md)
+- [Métadonnées EDA JSON](../outputs/eda_report.json)
+- [Répartition des classes](figures/class_distribution.svg)
+- [Distribution des hauteurs](figures/image_heights.svg)
+
+Le notebook et les consignes d'exécution GPU sont décrits dans [le guide Colab R2](../notebooks/R2_COLAB_GUIDE.md). Les métriques finales ne sont pas incluses avant l'entraînement réel.

@@ -1,0 +1,60 @@
+{
+  "dataset_source": "Intel Image Classification — archive.zip",
+  "archive_entries": 24335,
+  "splits": {
+    "seg_train": {
+      "total_images": 14034,
+      "class_counts": {
+        "buildings": 2191,
+        "forest": 2271,
+        "glacier": 2404,
+        "mountain": 2512,
+        "sea": 2274,
+        "street": 2382
+      },
+      "width_range": [
+        150,
+        150
+      ],
+      "height_range": [
+        76,
+        150
+      ],
+      "image_modes": {
+        "RGB": 14034
+      },
+      "unreadable_images": []
+    },
+    "seg_test": {
+      "total_images": 3000,
+      "class_counts": {
+        "buildings": 437,
+        "forest": 474,
+        "glacier": 553,
+        "mountain": 525,
+        "sea": 510,
+        "street": 501
+      },
+      "width_range": [
+        150,
+        150
+      ],
+      "height_range": [
+        72,
+        150
+      ],
+      "image_modes": {
+        "RGB": 3000
+      },
+      "unreadable_images": []
+    }
+  },
+  "seg_pred_images": 7301,
+  "notes": [
+    "seg_train contains 14,034 labeled images.",
+    "seg_test contains 3,000 labeled images and is preserved as the official test split.",
+    "seg_pred contains 7,301 unlabeled images and is not used for supervised training or test evaluation.",
+    "All 17,034 labeled images were checked and readable; all are RGB.",
+    "All images have width 150 pixels; image heights vary by split."
+  ]
+}

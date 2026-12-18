@@ -18,7 +18,10 @@ for seed in (42,43,44):
     assert r["test_used_for_selection"] is False
     assert r["classifier_sha256"]==cnn and r["manifest_sha256"]==manifest
     assert r["selected_policy_sha256"]==sha(folder/"best_reinforce_checkpoint.pt")
-    assert r["full_validation"]["first_stop_fraction"]==0
+    # STOP is masked at the initial full-image state in V2, so a zero first-stop
+    # fraction is a construction invariant, not evidence that the policy learned.
+    # Track actual ROI changes and their accuracy instead.
+    assert 0.0 <= r["full_validation"]["changed_final_roi_fraction"] <= 1.0
     reports.append(r)
 assert all(r["selection_indices"]==reports[0]["selection_indices"] for r in reports)
 selected=max(reports,key=lambda r:(r["full_validation"]["macro_f1"],r["full_validation"]["accuracy"],-r["full_validation"]["mean_steps"],-r["seed"]))

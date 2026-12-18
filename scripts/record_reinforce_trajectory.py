@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from PIL import Image
-from src.agents.reinforce import ReinforceAgent
+from src.agents.reinforce import ReinforceAgent, act_in_env
 from src.environment import create_env_from_manifest, plot_trajectory, summarize_trajectory
 from src.models.classifier import SceneClassifier
 
@@ -38,12 +38,14 @@ def main() -> None:
         raise IndexError("image-index hors du split demandé")
 
     classifier = SceneClassifier(args.classifier)
+    agent = ReinforceAgent.load(args.policy)
+    v2 = agent.config.mask_invalid_actions
     env = create_env_from_manifest(
         data_root=args.data_root, manifest_path=args.manifest,
         checkpoint_path=args.classifier, split=args.split,
         classifier=classifier, max_steps=args.max_steps,
+        initial_window_ratio=1.0 if v2 else .75, relative_reward=v2, enforce_action_mask=v2,
     )
-    agent = ReinforceAgent.load(args.policy)
     try:
         observation, info = env.reset(
             seed=args.seed, options={"image_index": args.image_index}
@@ -51,7 +53,7 @@ def main() -> None:
         total_reward = 0.0
         terminated = truncated = False
         while not (terminated or truncated):
-            action = agent.act(observation, deterministic=True)
+            action = act_in_env(agent, observation, env, deterministic=True)
             observation, reward, terminated, truncated, info = env.step(action)
             total_reward += float(reward)
         payload = {

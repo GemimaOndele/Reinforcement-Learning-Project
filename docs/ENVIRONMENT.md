@@ -22,9 +22,9 @@ Dans les deux cas, l'épisode se termine (`terminated=True`, `stop_reason="no_im
 
 ## Récompense et prévention des fuites
 
-Pour l'entraînement uniquement, utiliser labels=... et reward_mode="label". La récompense d'une transition est l'évolution de la probabilité de la vraie classe, moins step_cost, avec terminal_bonus si la classe prédite est correcte à STOP. Le label reste privé à l'environnement et n'est jamais fourni à la politique.
+Au reset, l'environnement calcule un score de référence sur l'image entière, puis le score du crop initial. Chaque action reçoit la variation du score du crop depuis l'étape précédente, moins step_cost. À STOP ou à l'arrêt par patience, terminal_bonus n'est accordé que si la meilleure région visitée dépasse le score de référence de l'image entière. Un STOP immédiat sur un crop moins performant ne reçoit donc aucun bonus. La référence est calculée avec le même critère que la récompense de l'épisode.
 
-Pour validation et test, utiliser reward_mode="confidence" sans fournir les labels. La récompense utilise l'évolution de la confiance maximale du classificateur, moins le coût d'étape ; STOP ajoute un bonus proportionnel à cette confiance. Cette récompense est un signal opérationnel sans label, pas une métrique d'accuracy. Calculer les métriques finales séparément, hors ligne.
+Pour l'entraînement uniquement, utiliser labels=... et reward_mode="label" : le score est la probabilité de la vraie classe. Pour validation et test, utiliser reward_mode="confidence" sans fournir les labels : le score est la confiance maximale. Les labels de validation/test ne guident ni la récompense ni l'arrêt. La confiance reste un signal opérationnel sans label, pas une métrique d'accuracy ; calculer les métriques finales séparément, hors ligne.
 
 ## Exemple
 
@@ -108,14 +108,14 @@ python scripts/run_reinforce_seeds.py \
   --seeds 42,43,44 --episodes 1000 --device auto
 ```
 
-Chaque seed produit son propre dossier avec le rapport `validation_selection.json`. Le script agrège accuracy, F1 macro, nombre moyen d'actions (`mean_steps`), nombre moyen d'inférences du classificateur (`mean_classifier_calls`) et taux d'épisodes arrêtés avant le budget, avec moyenne et écart-type dans `seed_summary.json`. Une inférence est comptée au `reset()` puis une par action ; le coût classificateur vaut donc `mean_steps + 1`. Il vérifie que toutes les runs utilisent les mêmes empreintes de manifeste et de checkpoint. La sélection se fait sur validation ; le test officiel ne doit être évalué qu'après gel de la configuration.
+Chaque seed produit son propre dossier avec le rapport `validation_selection.json`. Le script agrège accuracy, F1 macro, nombre moyen d'actions (`mean_steps`), nombre moyen d'inférences du classificateur (`mean_classifier_calls`) et taux d'épisodes arrêtés avant le budget, avec moyenne et écart-type dans `seed_summary.json`. Deux inférences sont comptées au `reset()` (image entière de référence et crop initial), puis une par action ; le coût classificateur vaut donc `mean_steps + 2`. Il vérifie que toutes les runs utilisent les mêmes empreintes de manifeste et de checkpoint. La sélection se fait sur validation ; le test officiel ne doit être évalué qu'après gel de la configuration.
 
 Ces commandes exigent les données Intel préparées, le checkpoint ResNet18 R2 et un checkpoint REINFORCE entraîné. Aucune métrique réelle n'est fournie par le code seul : les rapports doivent être produits sur les fichiers locaux de l'équipe.
 
 
 ### Métriques d'un épisode
 
-`summarize_trajectory(info["trajectory"], stop_reason=info["stop_reason"])` retourne le nombre d'actions, les inférences classificateur (une au reset + une par action), la fréquence de chaque action et les scores. `summarize_episode_metrics([...])` agrège ensuite le nombre moyen d'actions/inférences, leur écart-type et les raisons d'arrêt. Ces fonctions sont indépendantes de l'agent et peuvent être appelées par le runner REINFORCE après chaque épisode.
+`summarize_trajectory(info["trajectory"], stop_reason=info["stop_reason"])` retourne le nombre d'actions, les inférences classificateur (deux au reset : référence plein cadre et crop initial, puis une par action), la fréquence de chaque action et les scores. `summarize_episode_metrics([...])` agrège ensuite le nombre moyen d'actions/inférences, leur écart-type et les raisons d'arrêt. Ces fonctions sont indépendantes de l'agent et peuvent être appelées par le runner REINFORCE après chaque épisode.
 
 
 **Prérequis d'intégration :** cette commande est un outil d'évaluation de bout en bout, pas un modèle factice. Elle nécessite les fichiers R2 `src/models/classifier.py` et le checkpoint ResNet18, ainsi que l'agent et le checkpoint REINFORCE R1. Les PR R1 (#34) et R2 (#35) doivent donc être intégrées à la branche de travail (ou leurs fichiers présents dans un checkout d'intégration) avant l'exécution. La branche R3 conserve uniquement l'adaptateur et les scripts relevant de son périmètre ; elle ne copie pas le code des autres responsables.
@@ -160,3 +160,29 @@ python scripts/evaluate_region_selection.py \
 ```
 
 Chaque seed produit `evaluation_seed_<N>.json`; l'agrégat `seed_summary.json` contient moyenne et écart-type. Les empreintes SHA-256 du manifeste, du classificateur et de chaque politique identifient les artefacts exacts. Le split test ne doit jamais servir à choisir le checkpoint, les hyperparamètres ou la stratégie d'arrêt. Les temps dépendent du matériel et doivent être rapportés avec son identification. Les images et checkpoints restent locaux et ne doivent pas être commités.
+
+
+## Ablation de la fenêtre initiale (point de revue R4)
+
+Le réglage historique `initial_window_ratio=0.75` démarre sur un recadrage central : l'agent ne peut ensuite que déplacer ou réduire cette fenêtre, jamais retrouver l'image complète. Il faut donc le comparer à une initialisation plein cadre avant de conclure que la politique améliore (ou dégrade) le CNN seul.
+
+Pour une expérience contrôlée, construire deux environnements identiques à l'exception de ce paramètre :
+
+```python
+env_center = create_env_from_manifest(
+    data_root="data",
+    manifest_path="outputs/data_manifest.csv",
+    checkpoint_path="outputs/resnet18_best.pt",
+    split="train",
+    initial_window_ratio=0.75,
+)
+env_full = create_env_from_manifest(
+    data_root="data",
+    manifest_path="outputs/data_manifest.csv",
+    checkpoint_path="outputs/resnet18_best.pt",
+    split="train",
+    initial_window_ratio=1.0,
+)
+```
+
+Avec `initial_window_ratio=1.0`, la première observation correspond à l'image entière redimensionnée. L'action SHRINK permet ensuite d'explorer des sous-régions tout en conservant les six actions prévues. Ce réglage est une ablation expérimentale, pas un changement silencieux du défaut : consigner le ratio dans chaque configuration/checkpoint et comparer les variantes sur validation avant de verrouiller le test.

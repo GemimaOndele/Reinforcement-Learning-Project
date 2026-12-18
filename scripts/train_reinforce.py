@@ -71,6 +71,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--entropy-coef", type=float, default=0.0)
+    parser.add_argument("--mask-invalid-actions", action="store_true")
     parser.add_argument(
         "--validation-reward-is-label-free", action="store_true",
         help=("Autorise la sélection du meilleur checkpoint sur la récompense de validation. "
@@ -100,7 +102,8 @@ def main() -> None:
         torch.backends.cudnn.benchmark = False
 
     config = ReinforceConfig(
-        learning_rate=args.learning_rate, gamma=args.gamma, device=args.device
+        learning_rate=args.learning_rate, gamma=args.gamma, device=args.device,
+        entropy_coef=args.entropy_coef, mask_invalid_actions=args.mask_invalid_actions
     )
     agent = ReinforceAgent(config)
     train_env = load_factory(args.train_env_factory)(**train_kwargs)

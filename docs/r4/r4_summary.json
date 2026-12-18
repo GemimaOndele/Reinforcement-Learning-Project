@@ -1,0 +1,6820 @@
+{
+  "meta": {
+    "split": "test",
+    "images": 3000,
+    "seed": 42,
+    "window_ratio": 0.75,
+    "max_steps": 10,
+    "policy_mode": "deterministic",
+    "conditions": [
+      "clean",
+      "blur@1.5",
+      "blur@3",
+      "brightness@0.4",
+      "brightness@1.8",
+      "noise@15",
+      "noise@35",
+      "occlusion@0.15",
+      "occlusion@0.3",
+      "distractor@0.1",
+      "distractor@0.18",
+      "jpeg@20",
+      "jpeg@8"
+    ],
+    "severities": {
+      "blur": [
+        1.5,
+        3.0
+      ],
+      "brightness": [
+        0.4,
+        1.8
+      ],
+      "noise": [
+        15.0,
+        35.0
+      ],
+      "occlusion": [
+        0.15,
+        0.3
+      ],
+      "distractor": [
+        0.1,
+        0.18
+      ],
+      "jpeg": [
+        20,
+        8
+      ]
+    },
+    "max_per_class": null,
+    "test_used_for_selection": false,
+    "classifier_sha256": "9791a7b19d3af9bd3c59a8de924cae43b73d9485d2e8887fb6f1a036192fd6ca",
+    "policy_sha256": "e9251e76955b0d49adb0a8a6b18dc7903a2bb2a6b6fc7ecf90b2b1d87ad0e219",
+    "manifest_sha256": "ada7aea40f3f4366128868e57536b7ebf5c8403f68abff6f625b3ab51da819c9",
+    "hardware": {
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+      "python": "3.11.18",
+      "processor": "x86_64",
+      "cpu_count": 4,
+      "torch": "2.15.0+cpu",
+      "torch_threads": 2,
+      "cuda": false,
+      "gpu": null
+    },
+    "total_seconds": 8663.701482722
+  },
+  "conditions": {
+    "clean": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.9303333333333333,
+          "accuracy_ci95": [
+            0.920662192315892,
+            0.9389038118811774
+          ],
+          "macro_precision": 0.9327937123041629,
+          "macro_recall": 0.9317596609376863,
+          "macro_f1": 0.9314961059317505,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9560975609756097,
+              "recall": 0.897025171624714,
+              "f1": 0.9256198347107437,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9772256728778468,
+              "recall": 0.9957805907172996,
+              "f1": 0.9864158829676071,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9204771371769384,
+              "recall": 0.8372513562386981,
+              "f1": 0.8768939393939393,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8599290780141844,
+              "recall": 0.9238095238095239,
+              "f1": 0.8907254361799817,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9592233009708738,
+              "recall": 0.9686274509803922,
+              "f1": 0.9639024390243903,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9238095238095239,
+              "recall": 0.9680638722554891,
+              "f1": 0.9454191033138403,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              392,
+              3,
+              0,
+              2,
+              1,
+              39
+            ],
+            [
+              0,
+              472,
+              1,
+              0,
+              1,
+              0
+            ],
+            [
+              2,
+              5,
+              463,
+              71,
+              12,
+              0
+            ],
+            [
+              1,
+              2,
+              31,
+              485,
+              5,
+              1
+            ],
+            [
+              1,
+              1,
+              8,
+              6,
+              494,
+              0
+            ],
+            [
+              14,
+              0,
+              0,
+              0,
+              2,
+              485
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.392271165667836,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.9096666666666666,
+          "accuracy_ci95": [
+            0.8988781854152738,
+            0.919407344529109
+          ],
+          "macro_precision": 0.9131648315680395,
+          "macro_recall": 0.9128426536727733,
+          "macro_f1": 0.9113492055354172,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9020044543429844,
+              "recall": 0.9267734553775744,
+              "f1": 0.9142212189616252,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9730848861283644,
+              "recall": 0.9915611814345991,
+              "f1": 0.9822361546499477,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9127659574468086,
+              "recall": 0.7757685352622061,
+              "f1": 0.8387096774193549,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8140703517587939,
+              "recall": 0.9257142857142857,
+              "f1": 0.8663101604278075,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.927063339731286,
+              "recall": 0.9470588235294117,
+              "f1": 0.9369544131910766,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.95,
+              "recall": 0.9101796407185628,
+              "f1": 0.929663608562691,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              405,
+              3,
+              2,
+              0,
+              3,
+              24
+            ],
+            [
+              0,
+              470,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              5,
+              429,
+              99,
+              19,
+              0
+            ],
+            [
+              2,
+              3,
+              23,
+              486,
+              11,
+              0
+            ],
+            [
+              3,
+              1,
+              13,
+              10,
+              483,
+              0
+            ],
+            [
+              38,
+              1,
+              1,
+              1,
+              4,
+              456
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 31.965802220662788,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.9023333333333333,
+          "accuracy_ci95": [
+            0.8911902176337239,
+            0.9124474020919637
+          ],
+          "macro_precision": 0.9057566784437493,
+          "macro_recall": 0.9056370733431657,
+          "macro_f1": 0.9041531596512097,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8901098901098901,
+              "recall": 0.9267734553775744,
+              "f1": 0.9080717488789237,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9669421487603306,
+              "recall": 0.9873417721518988,
+              "f1": 0.977035490605428,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9031578947368422,
+              "recall": 0.7757685352622061,
+              "f1": 0.8346303501945525,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.806070826306914,
+              "recall": 0.9104761904761904,
+              "f1": 0.8550983899821107,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9210019267822736,
+              "recall": 0.9372549019607843,
+              "f1": 0.9290573372206025,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9472573839662447,
+              "recall": 0.8962075848303394,
+              "f1": 0.921025641025641,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              405,
+              3,
+              1,
+              1,
+              3,
+              24
+            ],
+            [
+              0,
+              468,
+              3,
+              0,
+              2,
+              1
+            ],
+            [
+              1,
+              4,
+              429,
+              100,
+              19,
+              0
+            ],
+            [
+              1,
+              5,
+              28,
+              478,
+              13,
+              0
+            ],
+            [
+              4,
+              1,
+              14,
+              13,
+              478,
+              0
+            ],
+            [
+              44,
+              3,
+              0,
+              1,
+              4,
+              449
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 31.98182538100107,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.9096666666666666,
+          "accuracy_ci95": [
+            0.8988781854152738,
+            0.919407344529109
+          ],
+          "macro_precision": 0.9131648315680395,
+          "macro_recall": 0.9128426536727733,
+          "macro_f1": 0.9113492055354172,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9020044543429844,
+              "recall": 0.9267734553775744,
+              "f1": 0.9142212189616252,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9730848861283644,
+              "recall": 0.9915611814345991,
+              "f1": 0.9822361546499477,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9127659574468086,
+              "recall": 0.7757685352622061,
+              "f1": 0.8387096774193549,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8140703517587939,
+              "recall": 0.9257142857142857,
+              "f1": 0.8663101604278075,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.927063339731286,
+              "recall": 0.9470588235294117,
+              "f1": 0.9369544131910766,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.95,
+              "recall": 0.9101796407185628,
+              "f1": 0.929663608562691,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              405,
+              3,
+              2,
+              0,
+              3,
+              24
+            ],
+            [
+              0,
+              470,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              5,
+              429,
+              99,
+              19,
+              0
+            ],
+            [
+              2,
+              3,
+              23,
+              486,
+              11,
+              0
+            ],
+            [
+              3,
+              1,
+              13,
+              10,
+              483,
+              0
+            ],
+            [
+              38,
+              1,
+              1,
+              1,
+              4,
+              456
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 68.71646029233094,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.08405831480622292,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        },
+        "max_confidence_grid": {
+          "images": 3000,
+          "accuracy": 0.8996666666666666,
+          "accuracy_ci95": [
+            0.8883992294487808,
+            0.9099118774701085
+          ],
+          "macro_precision": 0.9070775937430442,
+          "macro_recall": 0.9043032085390696,
+          "macro_f1": 0.9006156686653745,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8857758620689655,
+              "recall": 0.9405034324942791,
+              "f1": 0.9123196448390676,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9573170731707317,
+              "recall": 0.9936708860759493,
+              "f1": 0.9751552795031055,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9604938271604938,
+              "recall": 0.7034358047016275,
+              "f1": 0.8121085594989562,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7874396135265701,
+              "recall": 0.9314285714285714,
+              "f1": 0.8534031413612565,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8904847396768402,
+              "recall": 0.9725490196078431,
+              "f1": 0.9297094657919399,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9609544468546638,
+              "recall": 0.8842315369261478,
+              "f1": 0.9209979209979211,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              411,
+              6,
+              0,
+              0,
+              3,
+              17
+            ],
+            [
+              0,
+              471,
+              0,
+              0,
+              3,
+              0
+            ],
+            [
+              1,
+              4,
+              389,
+              124,
+              34,
+              1
+            ],
+            [
+              0,
+              6,
+              13,
+              489,
+              17,
+              0
+            ],
+            [
+              2,
+              2,
+              3,
+              7,
+              496,
+              0
+            ],
+            [
+              50,
+              3,
+              0,
+              1,
+              4,
+              443
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 619.1429226003337,
+          "mean_classifier_calls": 19.0
+        },
+        "oracle_grid": {
+          "images": 3000,
+          "accuracy": 0.9803333333333333,
+          "accuracy_ci95": [
+            0.9747157214293537,
+            0.984722397895183
+          ],
+          "macro_precision": 0.9816151995647338,
+          "macro_recall": 0.9818667685023534,
+          "macro_f1": 0.9811590181134875,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9908883826879271,
+              "recall": 0.9954233409610984,
+              "f1": 0.9931506849315068,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9895397489539749,
+              "recall": 0.9978902953586498,
+              "f1": 0.9936974789915967,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 1.0,
+              "recall": 0.9077757685352622,
+              "f1": 0.9516587677725119,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.9323843416370107,
+              "recall": 0.9980952380952381,
+              "f1": 0.9641214351425942,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9788867562380038,
+              "recall": 1.0,
+              "f1": 0.9893307468477206,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9979919678714859,
+              "recall": 0.9920159680638723,
+              "f1": 0.994994994994995,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              435,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            [
+              0,
+              473,
+              0,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              3,
+              502,
+              38,
+              10,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              524,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              510,
+              0
+            ],
+            [
+              4,
+              0,
+              0,
+              0,
+              0,
+              497
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 619.1429226003337,
+          "mean_classifier_calls": 19.0,
+          "note": "borne sup\u00e9rieure utilisant le label : NON d\u00e9ployable"
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 2678,
+          "only_a_correct": 113,
+          "only_b_correct": 51,
+          "both_wrong": 158,
+          "mcnemar_p": 1.4455361416996328e-06,
+          "accuracy_delta": {
+            "delta": -0.020666666666666667,
+            "ci95": [
+              -0.029333333333333333,
+              -0.012333333333333333
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 2665,
+          "only_a_correct": 126,
+          "only_b_correct": 42,
+          "both_wrong": 167,
+          "mcnemar_p": 6.009507673225126e-11,
+          "accuracy_delta": {
+            "delta": -0.028,
+            "ci95": [
+              -0.03666666666666667,
+              -0.020325000000000044
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 2678,
+          "only_a_correct": 113,
+          "only_b_correct": 51,
+          "both_wrong": 158,
+          "mcnemar_p": 1.4455361416996328e-06,
+          "accuracy_delta": {
+            "delta": -0.020666666666666667,
+            "ci95": [
+              -0.029333333333333333,
+              -0.012333333333333333
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "max_confidence_grid": {
+          "both_correct": 2647,
+          "only_a_correct": 144,
+          "only_b_correct": 52,
+          "both_wrong": 157,
+          "mcnemar_p": 3.4962659722165935e-11,
+          "accuracy_delta": {
+            "delta": -0.030666666666666665,
+            "ci95": [
+              -0.039675,
+              -0.02199166666666671
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "oracle_grid": {
+          "both_correct": 2791,
+          "only_a_correct": 0,
+          "only_b_correct": 150,
+          "both_wrong": 59,
+          "mcnemar_p": 1.4012984643248236e-45,
+          "accuracy_delta": {
+            "delta": 0.05,
+            "ci95": [
+              0.042333333333333334,
+              0.058
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "clean",
+      "perturbation": "clean",
+      "severity": null,
+      "seconds": 2359.5791462830002
+    },
+    "blur@1.5": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.73,
+          "accuracy_ci95": [
+            0.7138267086669308,
+            0.7455850209194193
+          ],
+          "macro_precision": 0.788486742605829,
+          "macro_recall": 0.7446895841987761,
+          "macro_f1": 0.6993153343191194,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8436830835117773,
+              "recall": 0.9016018306636155,
+              "f1": 0.8716814159292035,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.7265745007680492,
+              "recall": 0.9978902953586498,
+              "f1": 0.8408888888888889,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9210526315789473,
+              "recall": 0.12658227848101267,
+              "f1": 0.22257551669316375,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.585427135678392,
+              "recall": 0.8876190476190476,
+              "f1": 0.7055261165783497,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.6873156342182891,
+              "recall": 0.9137254901960784,
+              "f1": 0.7845117845117845,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9668674698795181,
+              "recall": 0.6407185628742516,
+              "f1": 0.7707082833133254,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              394,
+              20,
+              0,
+              5,
+              7,
+              11
+            ],
+            [
+              0,
+              473,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              3,
+              26,
+              70,
+              290,
+              164,
+              0
+            ],
+            [
+              0,
+              26,
+              4,
+              466,
+              29,
+              0
+            ],
+            [
+              2,
+              13,
+              1,
+              28,
+              466,
+              0
+            ],
+            [
+              68,
+              93,
+              1,
+              6,
+              12,
+              321
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.36659513766502,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.6426666666666667,
+          "accuracy_ci95": [
+            0.6253460710591586,
+            0.6596223641045486
+          ],
+          "macro_precision": 0.7460362029543471,
+          "macro_recall": 0.6579772901618856,
+          "macro_f1": 0.5914495717335596,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7846790890269151,
+              "recall": 0.8672768878718535,
+              "f1": 0.8239130434782608,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.5393386545039909,
+              "recall": 0.9978902953586498,
+              "f1": 0.7002220577350111,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9411764705882353,
+              "recall": 0.0867992766726944,
+              "f1": 0.15894039735099338,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.582010582010582,
+              "recall": 0.8380952380952381,
+              "f1": 0.6869633099141296,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.6502890173410405,
+              "recall": 0.8823529411764706,
+              "f1": 0.7487520798668885,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9787234042553191,
+              "recall": 0.2754491017964072,
+              "f1": 0.4299065420560747,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              379,
+              33,
+              0,
+              6,
+              16,
+              3
+            ],
+            [
+              0,
+              473,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              7,
+              68,
+              48,
+              262,
+              168,
+              0
+            ],
+            [
+              0,
+              44,
+              1,
+              440,
+              40,
+              0
+            ],
+            [
+              3,
+              19,
+              0,
+              38,
+              450,
+              0
+            ],
+            [
+              94,
+              240,
+              2,
+              9,
+              18,
+              138
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 31.90354870000192,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.641,
+          "accuracy_ci95": [
+            0.6236639280680973,
+            0.6579754365913608
+          ],
+          "macro_precision": 0.7334999610587841,
+          "macro_recall": 0.6562339254576175,
+          "macro_f1": 0.5896261643995153,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7693877551020408,
+              "recall": 0.8627002288329519,
+              "f1": 0.8133764832793958,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.5493612078977933,
+              "recall": 0.9978902953586498,
+              "f1": 0.708614232209738,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9038461538461539,
+              "recall": 0.08499095840867993,
+              "f1": 0.15537190082644628,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.5788787483702738,
+              "recall": 0.8457142857142858,
+              "f1": 0.6873065015479877,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.6471449487554904,
+              "recall": 0.8666666666666667,
+              "f1": 0.7409891031014249,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9523809523809523,
+              "recall": 0.27944111776447106,
+              "f1": 0.43209876543209874,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              377,
+              32,
+              1,
+              3,
+              17,
+              7
+            ],
+            [
+              0,
+              473,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              9,
+              64,
+              47,
+              266,
+              167,
+              0
+            ],
+            [
+              1,
+              42,
+              2,
+              444,
+              36,
+              0
+            ],
+            [
+              3,
+              20,
+              1,
+              44,
+              442,
+              0
+            ],
+            [
+              100,
+              230,
+              1,
+              9,
+              21,
+              140
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 31.885292220664724,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.6426666666666667,
+          "accuracy_ci95": [
+            0.6253460710591586,
+            0.6596223641045486
+          ],
+          "macro_precision": 0.7460362029543471,
+          "macro_recall": 0.6579772901618856,
+          "macro_f1": 0.5914495717335596,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7846790890269151,
+              "recall": 0.8672768878718535,
+              "f1": 0.8239130434782608,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.5393386545039909,
+              "recall": 0.9978902953586498,
+              "f1": 0.7002220577350111,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9411764705882353,
+              "recall": 0.0867992766726944,
+              "f1": 0.15894039735099338,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.582010582010582,
+              "recall": 0.8380952380952381,
+              "f1": 0.6869633099141296,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.6502890173410405,
+              "recall": 0.8823529411764706,
+              "f1": 0.7487520798668885,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9787234042553191,
+              "recall": 0.2754491017964072,
+              "f1": 0.4299065420560747,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              379,
+              33,
+              0,
+              6,
+              16,
+              3
+            ],
+            [
+              0,
+              473,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              7,
+              68,
+              48,
+              262,
+              168,
+              0
+            ],
+            [
+              0,
+              44,
+              1,
+              440,
+              40,
+              0
+            ],
+            [
+              3,
+              19,
+              0,
+              38,
+              450,
+              0
+            ],
+            [
+              94,
+              240,
+              2,
+              9,
+              18,
+              138
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 69.28218341332997,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.06907299392819405,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 1875,
+          "only_a_correct": 315,
+          "only_b_correct": 53,
+          "both_wrong": 757,
+          "mcnemar_p": 1.781284752765546e-46,
+          "accuracy_delta": {
+            "delta": -0.08733333333333333,
+            "ci95": [
+              -0.09966666666666667,
+              -0.07566666666666666
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 1866,
+          "only_a_correct": 324,
+          "only_b_correct": 57,
+          "both_wrong": 753,
+          "mcnemar_p": 1.907338906360919e-46,
+          "accuracy_delta": {
+            "delta": -0.089,
+            "ci95": [
+              -0.10166666666666667,
+              -0.07733333333333334
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 1875,
+          "only_a_correct": 315,
+          "only_b_correct": 53,
+          "both_wrong": 757,
+          "mcnemar_p": 1.781284752765546e-46,
+          "accuracy_delta": {
+            "delta": -0.08733333333333333,
+            "ci95": [
+              -0.09966666666666667,
+              -0.07566666666666666
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "blur@1.5",
+      "perturbation": "blur",
+      "severity": 1.5,
+      "seconds": 504.9165334180002
+    },
+    "blur@3": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.544,
+          "accuracy_ci95": [
+            0.5261325123811241,
+            0.5617549489310473
+          ],
+          "macro_precision": 0.6908223143316697,
+          "macro_recall": 0.5552897147016316,
+          "macro_f1": 0.47130560279431183,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7981927710843374,
+              "recall": 0.6064073226544623,
+              "f1": 0.6892067620286086,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.4199288256227758,
+              "recall": 0.9957805907172996,
+              "f1": 0.590738423028786,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8823529411764706,
+              "recall": 0.054249547920433995,
+              "f1": 0.10221465076660988,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.5699708454810496,
+              "recall": 0.7447619047619047,
+              "f1": 0.6457473162675476,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.5602027883396705,
+              "recall": 0.8666666666666667,
+              "f1": 0.6805234795996921,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9142857142857143,
+              "recall": 0.06387225548902195,
+              "f1": 0.11940298507462685,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              265,
+              111,
+              0,
+              11,
+              47,
+              3
+            ],
+            [
+              0,
+              472,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              20,
+              74,
+              30,
+              233,
+              196,
+              0
+            ],
+            [
+              2,
+              70,
+              2,
+              391,
+              60,
+              0
+            ],
+            [
+              3,
+              31,
+              0,
+              34,
+              442,
+              0
+            ],
+            [
+              42,
+              366,
+              2,
+              15,
+              44,
+              32
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 33.68967412933322,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.4696666666666667,
+          "accuracy_ci95": [
+            0.4518578534400973,
+            0.4875530633825724
+          ],
+          "macro_precision": 0.4701406502066812,
+          "macro_recall": 0.4776356787054344,
+          "macro_f1": 0.3894144315085642,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7413793103448276,
+              "recall": 0.39359267734553777,
+              "f1": 0.5142002989536621,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.3974025974025974,
+              "recall": 0.9683544303797469,
+              "f1": 0.56353591160221,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.6792452830188679,
+              "recall": 0.0650994575045208,
+              "f1": 0.11881188118811882,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.5737051792828686,
+              "recall": 0.5485714285714286,
+              "f1": 0.560856864654333,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.42911153119092627,
+              "recall": 0.8901960784313725,
+              "f1": 0.5790816326530612,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              172,
+              152,
+              2,
+              8,
+              103,
+              0
+            ],
+            [
+              1,
+              459,
+              1,
+              1,
+              12,
+              0
+            ],
+            [
+              18,
+              72,
+              36,
+              176,
+              251,
+              0
+            ],
+            [
+              6,
+              75,
+              5,
+              288,
+              151,
+              0
+            ],
+            [
+              1,
+              32,
+              4,
+              19,
+              454,
+              0
+            ],
+            [
+              34,
+              365,
+              5,
+              10,
+              87,
+              0
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 33.23063205867341,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.4603333333333333,
+          "accuracy_ci95": [
+            0.4425598483322413,
+            0.4782082736666345
+          ],
+          "macro_precision": 0.4608965573230955,
+          "macro_recall": 0.4682772058509121,
+          "macro_f1": 0.3797617558650869,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7522935779816514,
+              "recall": 0.37528604118993136,
+              "f1": 0.500763358778626,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.395368782161235,
+              "recall": 0.9725738396624473,
+              "f1": 0.5621951219512195,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.6470588235294118,
+              "recall": 0.059674502712477394,
+              "f1": 0.10927152317880794,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.5506958250497018,
+              "recall": 0.5276190476190477,
+              "f1": 0.5389105058365758,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.4199623352165725,
+              "recall": 0.8745098039215686,
+              "f1": 0.5674300254452926,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              164,
+              156,
+              2,
+              10,
+              105,
+              0
+            ],
+            [
+              0,
+              461,
+              0,
+              1,
+              12,
+              0
+            ],
+            [
+              24,
+              67,
+              33,
+              179,
+              250,
+              0
+            ],
+            [
+              3,
+              80,
+              3,
+              277,
+              162,
+              0
+            ],
+            [
+              2,
+              30,
+              5,
+              27,
+              446,
+              0
+            ],
+            [
+              25,
+              372,
+              8,
+              9,
+              87,
+              0
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 33.23250359833219,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.4696666666666667,
+          "accuracy_ci95": [
+            0.4518578534400973,
+            0.4875530633825724
+          ],
+          "macro_precision": 0.4701406502066812,
+          "macro_recall": 0.4776356787054344,
+          "macro_f1": 0.3894144315085642,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7413793103448276,
+              "recall": 0.39359267734553777,
+              "f1": 0.5142002989536621,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.3974025974025974,
+              "recall": 0.9683544303797469,
+              "f1": 0.56353591160221,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.6792452830188679,
+              "recall": 0.0650994575045208,
+              "f1": 0.11881188118811882,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.5737051792828686,
+              "recall": 0.5485714285714286,
+              "f1": 0.560856864654333,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.42911153119092627,
+              "recall": 0.8901960784313725,
+              "f1": 0.5790816326530612,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              172,
+              152,
+              2,
+              8,
+              103,
+              0
+            ],
+            [
+              1,
+              459,
+              1,
+              1,
+              12,
+              0
+            ],
+            [
+              18,
+              72,
+              36,
+              176,
+              251,
+              0
+            ],
+            [
+              6,
+              75,
+              5,
+              288,
+              151,
+              0
+            ],
+            [
+              1,
+              32,
+              4,
+              19,
+              454,
+              0
+            ],
+            [
+              34,
+              365,
+              5,
+              10,
+              87,
+              0
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 72.21598676233391,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.04987877633869649,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 1328,
+          "only_a_correct": 304,
+          "only_b_correct": 81,
+          "both_wrong": 1287,
+          "mcnemar_p": 1.80584010411984e-31,
+          "accuracy_delta": {
+            "delta": -0.07433333333333333,
+            "ci95": [
+              -0.088,
+              -0.062
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 1302,
+          "only_a_correct": 330,
+          "only_b_correct": 79,
+          "both_wrong": 1289,
+          "mcnemar_p": 1.4738273117275448e-37,
+          "accuracy_delta": {
+            "delta": -0.08366666666666667,
+            "ci95": [
+              -0.097,
+              -0.071
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 1328,
+          "only_a_correct": 304,
+          "only_b_correct": 81,
+          "both_wrong": 1287,
+          "mcnemar_p": 1.80584010411984e-31,
+          "accuracy_delta": {
+            "delta": -0.07433333333333333,
+            "ci95": [
+              -0.088,
+              -0.062
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "blur@3",
+      "perturbation": "blur",
+      "severity": 3.0,
+      "seconds": 525.826207611
+    },
+    "brightness@0.4": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.9063333333333333,
+          "accuracy_ci95": [
+            0.895381263611324,
+            0.9162461253245612
+          ],
+          "macro_precision": 0.912181307828174,
+          "macro_recall": 0.909234274647685,
+          "macro_f1": 0.9078157009042482,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9373493975903614,
+              "recall": 0.8901601830663616,
+              "f1": 0.9131455399061033,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9832285115303984,
+              "recall": 0.989451476793249,
+              "f1": 0.9863301787592009,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.927437641723356,
+              "recall": 0.7396021699819169,
+              "f1": 0.8229376257545272,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8,
+              "recall": 0.9371428571428572,
+              "f1": 0.8631578947368422,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9135338345864662,
+              "recall": 0.9529411764705882,
+              "f1": 0.9328214971209213,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9115384615384615,
+              "recall": 0.9461077844311377,
+              "f1": 0.9285014691478942,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              389,
+              2,
+              0,
+              2,
+              1,
+              43
+            ],
+            [
+              0,
+              469,
+              2,
+              2,
+              0,
+              1
+            ],
+            [
+              1,
+              4,
+              409,
+              107,
+              31,
+              1
+            ],
+            [
+              2,
+              1,
+              21,
+              492,
+              9,
+              0
+            ],
+            [
+              1,
+              1,
+              9,
+              12,
+              486,
+              1
+            ],
+            [
+              22,
+              0,
+              0,
+              0,
+              5,
+              474
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 35.09275407567096,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.873,
+          "accuracy_ci95": [
+            0.8606059941618039,
+            0.8844399846891028
+          ],
+          "macro_precision": 0.8844883050778433,
+          "macro_recall": 0.8784074867079785,
+          "macro_f1": 0.8733693526318816,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8822222222222222,
+              "recall": 0.9084668192219679,
+              "f1": 0.8951521984216458,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9609856262833676,
+              "recall": 0.9873417721518988,
+              "f1": 0.9739854318418314,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9421487603305785,
+              "recall": 0.6184448462929476,
+              "f1": 0.7467248908296944,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7522658610271903,
+              "recall": 0.9485714285714286,
+              "f1": 0.8390901432181972,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8392226148409894,
+              "recall": 0.9313725490196079,
+              "f1": 0.8828996282527881,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9300847457627118,
+              "recall": 0.8762475049900199,
+              "f1": 0.9023638232271325,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              397,
+              2,
+              0,
+              3,
+              5,
+              30
+            ],
+            [
+              0,
+              468,
+              2,
+              3,
+              0,
+              1
+            ],
+            [
+              2,
+              5,
+              342,
+              139,
+              64,
+              1
+            ],
+            [
+              1,
+              2,
+              6,
+              498,
+              17,
+              1
+            ],
+            [
+              2,
+              3,
+              13,
+              17,
+              475,
+              0
+            ],
+            [
+              48,
+              7,
+              0,
+              2,
+              5,
+              439
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.622694340666385,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.865,
+          "accuracy_ci95": [
+            0.8523039339209793,
+            0.8767625065095328
+          ],
+          "macro_precision": 0.8749860458508582,
+          "macro_recall": 0.870837510253695,
+          "macro_f1": 0.8661715318682129,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8698481561822126,
+              "recall": 0.9176201372997712,
+              "f1": 0.8930957683741649,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9589322381930184,
+              "recall": 0.9852320675105485,
+              "f1": 0.9719042663891779,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9076517150395779,
+              "recall": 0.6220614828209765,
+              "f1": 0.7381974248927039,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7369230769230769,
+              "recall": 0.9123809523809524,
+              "f1": 0.8153191489361702,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8416370106761566,
+              "recall": 0.9274509803921569,
+              "f1": 0.8824626865671642,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9349240780911063,
+              "recall": 0.8602794411177644,
+              "f1": 0.8960498960498959,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              401,
+              3,
+              1,
+              1,
+              5,
+              26
+            ],
+            [
+              0,
+              467,
+              3,
+              2,
+              1,
+              1
+            ],
+            [
+              2,
+              7,
+              344,
+              144,
+              55,
+              1
+            ],
+            [
+              1,
+              4,
+              18,
+              479,
+              21,
+              2
+            ],
+            [
+              2,
+              2,
+              13,
+              20,
+              473,
+              0
+            ],
+            [
+              55,
+              4,
+              0,
+              4,
+              7,
+              431
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.5816603756701,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.873,
+          "accuracy_ci95": [
+            0.8606059941618039,
+            0.8844399846891028
+          ],
+          "macro_precision": 0.8844883050778433,
+          "macro_recall": 0.8784074867079785,
+          "macro_f1": 0.8733693526318816,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8822222222222222,
+              "recall": 0.9084668192219679,
+              "f1": 0.8951521984216458,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9609856262833676,
+              "recall": 0.9873417721518988,
+              "f1": 0.9739854318418314,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9421487603305785,
+              "recall": 0.6184448462929476,
+              "f1": 0.7467248908296944,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7522658610271903,
+              "recall": 0.9485714285714286,
+              "f1": 0.8390901432181972,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8392226148409894,
+              "recall": 0.9313725490196079,
+              "f1": 0.8828996282527881,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9300847457627118,
+              "recall": 0.8762475049900199,
+              "f1": 0.9023638232271325,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              397,
+              2,
+              0,
+              3,
+              5,
+              30
+            ],
+            [
+              0,
+              468,
+              2,
+              3,
+              0,
+              1
+            ],
+            [
+              2,
+              5,
+              342,
+              139,
+              64,
+              1
+            ],
+            [
+              1,
+              2,
+              6,
+              498,
+              17,
+              1
+            ],
+            [
+              2,
+              3,
+              13,
+              17,
+              475,
+              0
+            ],
+            [
+              48,
+              7,
+              0,
+              2,
+              5,
+              439
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 74.42050788199352,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.08085603505373003,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 2553,
+          "only_a_correct": 166,
+          "only_b_correct": 66,
+          "both_wrong": 215,
+          "mcnemar_p": 4.0305147412646026e-11,
+          "accuracy_delta": {
+            "delta": -0.03333333333333333,
+            "ci95": [
+              -0.04334166666666667,
+              -0.023666666666666666
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 2524,
+          "only_a_correct": 195,
+          "only_b_correct": 71,
+          "both_wrong": 210,
+          "mcnemar_p": 1.5289643744783525e-14,
+          "accuracy_delta": {
+            "delta": -0.04133333333333333,
+            "ci95": [
+              -0.05134166666666667,
+              -0.030991666666666712
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 2553,
+          "only_a_correct": 166,
+          "only_b_correct": 66,
+          "both_wrong": 215,
+          "mcnemar_p": 4.0305147412646026e-11,
+          "accuracy_delta": {
+            "delta": -0.03333333333333333,
+            "ci95": [
+              -0.04334166666666667,
+              -0.023666666666666666
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "brightness@0.4",
+      "perturbation": "brightness",
+      "severity": 0.4,
+      "seconds": 543.1376384939999
+    },
+    "brightness@1.8": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.8876666666666667,
+          "accuracy_ci95": [
+            0.8758675542451403,
+            0.898474245043157
+          ],
+          "macro_precision": 0.8954698490093228,
+          "macro_recall": 0.8920039436905505,
+          "macro_f1": 0.8897917250535783,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9182242990654206,
+              "recall": 0.8993135011441648,
+              "f1": 0.9086705202312139,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9531568228105907,
+              "recall": 0.9873417721518988,
+              "f1": 0.9699481865284975,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8981042654028436,
+              "recall": 0.6853526220614828,
+              "f1": 0.7774358974358975,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7468944099378882,
+              "recall": 0.9161904761904762,
+              "f1": 0.8229255774165954,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9357429718875502,
+              "recall": 0.9137254901960784,
+              "f1": 0.9246031746031745,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9206963249516441,
+              "recall": 0.9500998003992016,
+              "f1": 0.9351669941060905,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              393,
+              1,
+              1,
+              0,
+              2,
+              40
+            ],
+            [
+              0,
+              468,
+              5,
+              1,
+              0,
+              0
+            ],
+            [
+              2,
+              7,
+              379,
+              146,
+              19,
+              0
+            ],
+            [
+              4,
+              9,
+              20,
+              481,
+              10,
+              1
+            ],
+            [
+              6,
+              6,
+              16,
+              16,
+              466,
+              0
+            ],
+            [
+              23,
+              0,
+              1,
+              0,
+              1,
+              476
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 35.14628570433479,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.8573333333333333,
+          "accuracy_ci95": [
+            0.8443612268755454,
+            0.8693914892354215
+          ],
+          "macro_precision": 0.8691642025745069,
+          "macro_recall": 0.8646827043250743,
+          "macro_f1": 0.8590943336390553,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8565488565488566,
+              "recall": 0.9427917620137299,
+              "f1": 0.89760348583878,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9251968503937008,
+              "recall": 0.9915611814345991,
+              "f1": 0.9572301425661914,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8702702702702703,
+              "recall": 0.5822784810126582,
+              "f1": 0.6977248104008668,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.6906158357771262,
+              "recall": 0.8971428571428571,
+              "f1": 0.7804473902236951,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9158316633266533,
+              "recall": 0.8960784313725491,
+              "f1": 0.9058473736372646,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9565217391304348,
+              "recall": 0.8782435129740519,
+              "f1": 0.9157127991675339,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              412,
+              3,
+              1,
+              0,
+              1,
+              20
+            ],
+            [
+              0,
+              470,
+              3,
+              1,
+              0,
+              0
+            ],
+            [
+              7,
+              9,
+              322,
+              191,
+              24,
+              0
+            ],
+            [
+              3,
+              15,
+              20,
+              471,
+              16,
+              0
+            ],
+            [
+              5,
+              7,
+              22,
+              19,
+              457,
+              0
+            ],
+            [
+              54,
+              4,
+              2,
+              0,
+              1,
+              440
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.63001923266059,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.8406666666666667,
+          "accuracy_ci95": [
+            0.8271357103419409,
+            0.8533263007265371
+          ],
+          "macro_precision": 0.8531210319199941,
+          "macro_recall": 0.848571409683001,
+          "macro_f1": 0.8424436570882524,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8415637860082305,
+              "recall": 0.9359267734553776,
+              "f1": 0.8862405200433369,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9215686274509803,
+              "recall": 0.9915611814345991,
+              "f1": 0.9552845528455285,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8434065934065934,
+              "recall": 0.5551537070524413,
+              "f1": 0.6695747001090512,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.6700581395348837,
+              "recall": 0.878095238095238,
+              "f1": 0.7600989282769991,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8891089108910891,
+              "recall": 0.8803921568627451,
+              "f1": 0.8847290640394089,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9530201342281879,
+              "recall": 0.8502994011976048,
+              "f1": 0.8987341772151899,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              409,
+              5,
+              2,
+              0,
+              2,
+              19
+            ],
+            [
+              0,
+              470,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              4,
+              10,
+              307,
+              201,
+              30,
+              1
+            ],
+            [
+              1,
+              16,
+              26,
+              461,
+              20,
+              1
+            ],
+            [
+              7,
+              5,
+              26,
+              23,
+              449,
+              0
+            ],
+            [
+              65,
+              4,
+              1,
+              2,
+              3,
+              426
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.605848606322674,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.8573333333333333,
+          "accuracy_ci95": [
+            0.8443612268755454,
+            0.8693914892354215
+          ],
+          "macro_precision": 0.8691642025745069,
+          "macro_recall": 0.8646827043250743,
+          "macro_f1": 0.8590943336390553,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8565488565488566,
+              "recall": 0.9427917620137299,
+              "f1": 0.89760348583878,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9251968503937008,
+              "recall": 0.9915611814345991,
+              "f1": 0.9572301425661914,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8702702702702703,
+              "recall": 0.5822784810126582,
+              "f1": 0.6977248104008668,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.6906158357771262,
+              "recall": 0.8971428571428571,
+              "f1": 0.7804473902236951,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9158316633266533,
+              "recall": 0.8960784313725491,
+              "f1": 0.9058473736372646,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9565217391304348,
+              "recall": 0.8782435129740519,
+              "f1": 0.9157127991675339,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              412,
+              3,
+              1,
+              0,
+              1,
+              20
+            ],
+            [
+              0,
+              470,
+              3,
+              1,
+              0,
+              0
+            ],
+            [
+              7,
+              9,
+              322,
+              191,
+              24,
+              0
+            ],
+            [
+              3,
+              15,
+              20,
+              471,
+              16,
+              0
+            ],
+            [
+              5,
+              7,
+              22,
+              19,
+              457,
+              0
+            ],
+            [
+              54,
+              4,
+              2,
+              0,
+              1,
+              440
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 74.54560274934602,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.07985726389388244,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 2493,
+          "only_a_correct": 170,
+          "only_b_correct": 79,
+          "both_wrong": 258,
+          "mcnemar_p": 8.081582522842948e-09,
+          "accuracy_delta": {
+            "delta": -0.030333333333333334,
+            "ci95": [
+              -0.041,
+              -0.019333333333333334
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 2460,
+          "only_a_correct": 203,
+          "only_b_correct": 62,
+          "both_wrong": 275,
+          "mcnemar_p": 1.137321505756147e-18,
+          "accuracy_delta": {
+            "delta": -0.047,
+            "ci95": [
+              -0.058,
+              -0.03666666666666667
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 2493,
+          "only_a_correct": 170,
+          "only_b_correct": 79,
+          "both_wrong": 258,
+          "mcnemar_p": 8.081582522842948e-09,
+          "accuracy_delta": {
+            "delta": -0.030333333333333334,
+            "ci95": [
+              -0.041,
+              -0.019333333333333334
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "brightness@1.8",
+      "perturbation": "brightness",
+      "severity": 1.8,
+      "seconds": 543.8138443430003
+    },
+    "noise@15": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.8966666666666666,
+          "accuracy_ci95": [
+            0.8852621532582873,
+            0.907056626752954
+          ],
+          "macro_precision": 0.903590345159706,
+          "macro_recall": 0.9002285752333353,
+          "macro_f1": 0.8983975490436674,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9022727272727272,
+              "recall": 0.9084668192219679,
+              "f1": 0.9053591790193842,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9668737060041408,
+              "recall": 0.9852320675105485,
+              "f1": 0.9759665621734587,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9237875288683602,
+              "recall": 0.7233273056057866,
+              "f1": 0.8113590263691685,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7739403453689168,
+              "recall": 0.939047619047619,
+              "f1": 0.8485370051635112,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9111531190926276,
+              "recall": 0.9450980392156862,
+              "f1": 0.9278152069297401,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9435146443514645,
+              "recall": 0.9001996007984032,
+              "f1": 0.9213483146067415,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              397,
+              4,
+              0,
+              7,
+              3,
+              26
+            ],
+            [
+              0,
+              467,
+              1,
+              3,
+              3,
+              0
+            ],
+            [
+              2,
+              4,
+              400,
+              116,
+              30,
+              1
+            ],
+            [
+              2,
+              0,
+              22,
+              493,
+              8,
+              0
+            ],
+            [
+              1,
+              4,
+              10,
+              13,
+              482,
+              0
+            ],
+            [
+              38,
+              4,
+              0,
+              5,
+              3,
+              451
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 35.23027887300335,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.8356666666666667,
+          "accuracy_ci95": [
+            0.8219782193462144,
+            0.8484965802095168
+          ],
+          "macro_precision": 0.8492710706555119,
+          "macro_recall": 0.8418013319086851,
+          "macro_f1": 0.8352710968065246,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8302658486707567,
+              "recall": 0.9290617848970252,
+              "f1": 0.8768898488120951,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8793103448275862,
+              "recall": 0.9683544303797469,
+              "f1": 0.9216867469879519,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8838383838383839,
+              "recall": 0.6329113924050633,
+              "f1": 0.7376185458377239,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7888307155322862,
+              "recall": 0.8609523809523809,
+              "f1": 0.8233151183970856,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7408536585365854,
+              "recall": 0.9529411764705882,
+              "f1": 0.8336192109777014,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9725274725274725,
+              "recall": 0.7065868263473054,
+              "f1": 0.8184971098265895,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              406,
+              11,
+              1,
+              4,
+              5,
+              10
+            ],
+            [
+              0,
+              459,
+              2,
+              0,
+              13,
+              0
+            ],
+            [
+              2,
+              2,
+              350,
+              101,
+              98,
+              0
+            ],
+            [
+              1,
+              1,
+              27,
+              452,
+              44,
+              0
+            ],
+            [
+              1,
+              4,
+              11,
+              8,
+              486,
+              0
+            ],
+            [
+              79,
+              45,
+              5,
+              8,
+              10,
+              354
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.84721401698032,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.8263333333333334,
+          "accuracy_ci95": [
+            0.8123625031578503,
+            0.839469501574087
+          ],
+          "macro_precision": 0.8406048977104276,
+          "macro_recall": 0.8330905807163914,
+          "macro_f1": 0.8261375041480757,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8205645161290323,
+              "recall": 0.931350114416476,
+              "f1": 0.8724544480171489,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8766603415559773,
+              "recall": 0.9746835443037974,
+              "f1": 0.923076923076923,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8636363636363636,
+              "recall": 0.6184448462929476,
+              "f1": 0.7207586933614332,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7849462365591398,
+              "recall": 0.8342857142857143,
+              "f1": 0.8088642659279779,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7228915662650602,
+              "recall": 0.9411764705882353,
+              "f1": 0.8177172061328791,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9749303621169917,
+              "recall": 0.6986027944111777,
+              "f1": 0.813953488372093,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              407,
+              10,
+              4,
+              2,
+              5,
+              9
+            ],
+            [
+              0,
+              462,
+              2,
+              0,
+              10,
+              0
+            ],
+            [
+              1,
+              2,
+              342,
+              101,
+              107,
+              0
+            ],
+            [
+              1,
+              1,
+              35,
+              438,
+              50,
+              0
+            ],
+            [
+              2,
+              7,
+              10,
+              11,
+              480,
+              0
+            ],
+            [
+              85,
+              45,
+              3,
+              6,
+              12,
+              350
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.86148588299542,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.8356666666666667,
+          "accuracy_ci95": [
+            0.8219782193462144,
+            0.8484965802095168
+          ],
+          "macro_precision": 0.8492710706555119,
+          "macro_recall": 0.8418013319086851,
+          "macro_f1": 0.8352710968065246,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8302658486707567,
+              "recall": 0.9290617848970252,
+              "f1": 0.8768898488120951,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8793103448275862,
+              "recall": 0.9683544303797469,
+              "f1": 0.9216867469879519,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8838383838383839,
+              "recall": 0.6329113924050633,
+              "f1": 0.7376185458377239,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7888307155322862,
+              "recall": 0.8609523809523809,
+              "f1": 0.8233151183970856,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7408536585365854,
+              "recall": 0.9529411764705882,
+              "f1": 0.8336192109777014,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9725274725274725,
+              "recall": 0.7065868263473054,
+              "f1": 0.8184971098265895,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              406,
+              11,
+              1,
+              4,
+              5,
+              10
+            ],
+            [
+              0,
+              459,
+              2,
+              0,
+              13,
+              0
+            ],
+            [
+              2,
+              2,
+              350,
+              101,
+              98,
+              0
+            ],
+            [
+              1,
+              1,
+              27,
+              452,
+              44,
+              0
+            ],
+            [
+              1,
+              4,
+              11,
+              8,
+              486,
+              0
+            ],
+            [
+              79,
+              45,
+              5,
+              8,
+              10,
+              354
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 76.03939678700226,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.07937157673438391,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 2449,
+          "only_a_correct": 241,
+          "only_b_correct": 58,
+          "both_wrong": 252,
+          "mcnemar_p": 1.1409945704197172e-27,
+          "accuracy_delta": {
+            "delta": -0.061,
+            "ci95": [
+              -0.07233333333333333,
+              -0.050658333333333375
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 2418,
+          "only_a_correct": 272,
+          "only_b_correct": 61,
+          "both_wrong": 249,
+          "mcnemar_p": 6.0924939974101876e-33,
+          "accuracy_delta": {
+            "delta": -0.07033333333333333,
+            "ci95": [
+              -0.08100833333333333,
+              -0.059
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 2449,
+          "only_a_correct": 241,
+          "only_b_correct": 58,
+          "both_wrong": 252,
+          "mcnemar_p": 1.1409945704197172e-27,
+          "accuracy_delta": {
+            "delta": -0.061,
+            "ci95": [
+              -0.07233333333333333,
+              -0.050658333333333375
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "noise@15",
+      "perturbation": "noise",
+      "severity": 15.0,
+      "seconds": 553.4644708569995
+    },
+    "noise@35": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.696,
+          "accuracy_ci95": [
+            0.6792980005284599,
+            0.7122006907712122
+          ],
+          "macro_precision": 0.7801316031482237,
+          "macro_recall": 0.7072557587241824,
+          "macro_f1": 0.6920944412044303,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8486997635933806,
+              "recall": 0.8215102974828375,
+              "f1": 0.8348837209302324,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.7981481481481482,
+              "recall": 0.9092827004219409,
+              "f1": 0.8500986193293886,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.896969696969697,
+              "recall": 0.26763110307414106,
+              "f1": 0.4122562674094708,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.6851145038167938,
+              "recall": 0.6838095238095238,
+              "f1": 0.684461391801716,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.4751908396946565,
+              "recall": 0.9764705882352941,
+              "f1": 0.6392811296534017,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9766666666666667,
+              "recall": 0.5848303393213573,
+              "f1": 0.731585518102372,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              359,
+              20,
+              4,
+              19,
+              28,
+              7
+            ],
+            [
+              0,
+              431,
+              0,
+              2,
+              41,
+              0
+            ],
+            [
+              2,
+              1,
+              148,
+              111,
+              291,
+              0
+            ],
+            [
+              1,
+              0,
+              9,
+              359,
+              156,
+              0
+            ],
+            [
+              1,
+              5,
+              1,
+              5,
+              498,
+              0
+            ],
+            [
+              60,
+              83,
+              3,
+              28,
+              34,
+              293
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 35.07901843533091,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.436,
+          "accuracy_ci95": [
+            0.4183482421790364,
+            0.4538154504578053
+          ],
+          "macro_precision": 0.6541506107113585,
+          "macro_recall": 0.4481268918171024,
+          "macro_f1": 0.402825733883643,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8333333333333334,
+              "recall": 0.6064073226544623,
+              "f1": 0.7019867549668876,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.5518394648829431,
+              "recall": 0.6962025316455697,
+              "f1": 0.6156716417910447,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.5783132530120482,
+              "recall": 0.0867992766726944,
+              "f1": 0.15094339622641512,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7197452229299363,
+              "recall": 0.21523809523809523,
+              "f1": 0.3313782991202346,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.28013392857142855,
+              "recall": 0.984313725490196,
+              "f1": 0.4361424847958297,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9615384615384616,
+              "recall": 0.0998003992015968,
+              "f1": 0.18083182640144665,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              265,
+              47,
+              9,
+              11,
+              103,
+              2
+            ],
+            [
+              0,
+              330,
+              0,
+              0,
+              144,
+              0
+            ],
+            [
+              1,
+              3,
+              48,
+              20,
+              481,
+              0
+            ],
+            [
+              0,
+              0,
+              5,
+              113,
+              407,
+              0
+            ],
+            [
+              1,
+              5,
+              2,
+              0,
+              502,
+              0
+            ],
+            [
+              51,
+              213,
+              19,
+              13,
+              155,
+              50
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.69555213399508,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.425,
+          "accuracy_ci95": [
+            0.40741745623638265,
+            0.4427743710724162
+          ],
+          "macro_precision": 0.6550283060448178,
+          "macro_recall": 0.43676743679544056,
+          "macro_f1": 0.3901798824078011,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8484848484848485,
+              "recall": 0.5766590389016019,
+              "f1": 0.6866485013623979,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.5508474576271186,
+              "recall": 0.6856540084388185,
+              "f1": 0.6109022556390977,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.5753424657534246,
+              "recall": 0.0759493670886076,
+              "f1": 0.13418530351437702,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7013888888888888,
+              "recall": 0.19238095238095237,
+              "f1": 0.3019431988041854,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.27410617551462624,
+              "recall": 0.9921568627450981,
+              "f1": 0.42954159592529717,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.98,
+              "recall": 0.09780439121756487,
+              "f1": 0.17785843920145192,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              252,
+              51,
+              10,
+              10,
+              113,
+              1
+            ],
+            [
+              0,
+              325,
+              0,
+              0,
+              149,
+              0
+            ],
+            [
+              1,
+              3,
+              42,
+              15,
+              492,
+              0
+            ],
+            [
+              0,
+              0,
+              4,
+              101,
+              420,
+              0
+            ],
+            [
+              1,
+              2,
+              1,
+              0,
+              506,
+              0
+            ],
+            [
+              43,
+              209,
+              16,
+              18,
+              166,
+              49
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 34.66151921066891,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.436,
+          "accuracy_ci95": [
+            0.4183482421790364,
+            0.4538154504578053
+          ],
+          "macro_precision": 0.6541506107113585,
+          "macro_recall": 0.4481268918171024,
+          "macro_f1": 0.402825733883643,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8333333333333334,
+              "recall": 0.6064073226544623,
+              "f1": 0.7019867549668876,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.5518394648829431,
+              "recall": 0.6962025316455697,
+              "f1": 0.6156716417910447,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.5783132530120482,
+              "recall": 0.0867992766726944,
+              "f1": 0.15094339622641512,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7197452229299363,
+              "recall": 0.21523809523809523,
+              "f1": 0.3313782991202346,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.28013392857142855,
+              "recall": 0.984313725490196,
+              "f1": 0.4361424847958297,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9615384615384616,
+              "recall": 0.0998003992015968,
+              "f1": 0.18083182640144665,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              265,
+              47,
+              9,
+              11,
+              103,
+              2
+            ],
+            [
+              0,
+              330,
+              0,
+              0,
+              144,
+              0
+            ],
+            [
+              1,
+              3,
+              48,
+              20,
+              481,
+              0
+            ],
+            [
+              0,
+              0,
+              5,
+              113,
+              407,
+              0
+            ],
+            [
+              1,
+              5,
+              2,
+              0,
+              502,
+              0
+            ],
+            [
+              51,
+              213,
+              19,
+              13,
+              155,
+              50
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 75.64466694533864,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.07517574865221978,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 1290,
+          "only_a_correct": 798,
+          "only_b_correct": 18,
+          "both_wrong": 894,
+          "mcnemar_p": 1.5577559210511807e-209,
+          "accuracy_delta": {
+            "delta": -0.26,
+            "ci95": [
+              -0.27666666666666667,
+              -0.24433333333333335
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 1253,
+          "only_a_correct": 835,
+          "only_b_correct": 22,
+          "both_wrong": 890,
+          "mcnemar_p": 4.860143221638185e-215,
+          "accuracy_delta": {
+            "delta": -0.271,
+            "ci95": [
+              -0.2876666666666667,
+              -0.2539916666666667
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 1290,
+          "only_a_correct": 798,
+          "only_b_correct": 18,
+          "both_wrong": 894,
+          "mcnemar_p": 1.5577559210511807e-209,
+          "accuracy_delta": {
+            "delta": -0.26,
+            "ci95": [
+              -0.27666666666666667,
+              -0.24433333333333335
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "noise@35",
+      "perturbation": "noise",
+      "severity": 35.0,
+      "seconds": 550.7333975459997
+    },
+    "occlusion@0.15": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.8706666666666667,
+          "accuracy_ci95": [
+            0.8581830178900516,
+            0.8822022622549068
+          ],
+          "macro_precision": 0.8769470185707849,
+          "macro_recall": 0.8741398133355087,
+          "macro_f1": 0.8699167607391768,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7119856887298748,
+              "recall": 0.9107551487414187,
+              "f1": 0.7991967871485944,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9933481152993349,
+              "recall": 0.9451476793248945,
+              "f1": 0.9686486486486486,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8884615384615384,
+              "recall": 0.8354430379746836,
+              "f1": 0.8611369990680335,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8951406649616368,
+              "recall": 0.6666666666666666,
+              "f1": 0.7641921397379912,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.854419410745234,
+              "recall": 0.9666666666666667,
+              "f1": 0.907083716651334,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9183266932270916,
+              "recall": 0.9201596806387226,
+              "f1": 0.9192422731804586,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              398,
+              0,
+              0,
+              0,
+              1,
+              38
+            ],
+            [
+              20,
+              448,
+              2,
+              1,
+              2,
+              1
+            ],
+            [
+              19,
+              1,
+              462,
+              39,
+              31,
+              1
+            ],
+            [
+              75,
+              1,
+              51,
+              350,
+              47,
+              1
+            ],
+            [
+              10,
+              1,
+              5,
+              1,
+              493,
+              0
+            ],
+            [
+              37,
+              0,
+              0,
+              0,
+              3,
+              461
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 33.12918232167158,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.8173333333333334,
+          "accuracy_ci95": [
+            0.8031037557398305,
+            0.8307512682691626
+          ],
+          "macro_precision": 0.8419074372144544,
+          "macro_recall": 0.824003741397969,
+          "macro_f1": 0.8183673631471792,
+          "per_class": {
+            "buildings": {
+              "precision": 0.6008708272859217,
+              "recall": 0.9473684210526315,
+              "f1": 0.7353463587921847,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9908045977011494,
+              "recall": 0.9092827004219409,
+              "f1": 0.9482948294829482,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8840262582056893,
+              "recall": 0.7305605786618445,
+              "f1": 0.8,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.847457627118644,
+              "recall": 0.5714285714285714,
+              "f1": 0.68259385665529,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7715654952076677,
+              "recall": 0.9470588235294117,
+              "f1": 0.8503521126760563,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9567198177676538,
+              "recall": 0.8383233532934131,
+              "f1": 0.8936170212765958,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              414,
+              0,
+              3,
+              0,
+              3,
+              17
+            ],
+            [
+              34,
+              431,
+              2,
+              0,
+              5,
+              2
+            ],
+            [
+              42,
+              2,
+              404,
+              51,
+              54,
+              0
+            ],
+            [
+              110,
+              1,
+              42,
+              300,
+              72,
+              0
+            ],
+            [
+              18,
+              1,
+              6,
+              2,
+              483,
+              0
+            ],
+            [
+              71,
+              0,
+              0,
+              1,
+              9,
+              420
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.414874929995676,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.8093333333333333,
+          "accuracy_ci95": [
+            0.7948842971978807,
+            0.8229911883907177
+          ],
+          "macro_precision": 0.8368429610152077,
+          "macro_recall": 0.8155913788925448,
+          "macro_f1": 0.8101623871864247,
+          "per_class": {
+            "buildings": {
+              "precision": 0.5884892086330935,
+              "recall": 0.9359267734553776,
+              "f1": 0.7226148409893993,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9860788863109049,
+              "recall": 0.8966244725738397,
+              "f1": 0.9392265193370165,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8833693304535637,
+              "recall": 0.7396021699819169,
+              "f1": 0.8051181102362205,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8698224852071006,
+              "recall": 0.56,
+              "f1": 0.6813441483198146,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7598116169544741,
+              "recall": 0.9490196078431372,
+              "f1": 0.8439407149084569,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9334862385321101,
+              "recall": 0.812375249500998,
+              "f1": 0.8687299893276414,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              409,
+              0,
+              1,
+              0,
+              2,
+              25
+            ],
+            [
+              40,
+              425,
+              3,
+              0,
+              4,
+              2
+            ],
+            [
+              35,
+              2,
+              409,
+              42,
+              64,
+              1
+            ],
+            [
+              109,
+              3,
+              43,
+              294,
+              75,
+              1
+            ],
+            [
+              17,
+              1,
+              6,
+              2,
+              484,
+              0
+            ],
+            [
+              85,
+              0,
+              1,
+              0,
+              8,
+              407
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.49495003966209,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.8173333333333334,
+          "accuracy_ci95": [
+            0.8031037557398305,
+            0.8307512682691626
+          ],
+          "macro_precision": 0.8419074372144544,
+          "macro_recall": 0.824003741397969,
+          "macro_f1": 0.8183673631471792,
+          "per_class": {
+            "buildings": {
+              "precision": 0.6008708272859217,
+              "recall": 0.9473684210526315,
+              "f1": 0.7353463587921847,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9908045977011494,
+              "recall": 0.9092827004219409,
+              "f1": 0.9482948294829482,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8840262582056893,
+              "recall": 0.7305605786618445,
+              "f1": 0.8,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.847457627118644,
+              "recall": 0.5714285714285714,
+              "f1": 0.68259385665529,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7715654952076677,
+              "recall": 0.9470588235294117,
+              "f1": 0.8503521126760563,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9567198177676538,
+              "recall": 0.8383233532934131,
+              "f1": 0.8936170212765958,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              414,
+              0,
+              3,
+              0,
+              3,
+              17
+            ],
+            [
+              34,
+              431,
+              2,
+              0,
+              5,
+              2
+            ],
+            [
+              42,
+              2,
+              404,
+              51,
+              54,
+              0
+            ],
+            [
+              110,
+              1,
+              42,
+              300,
+              72,
+              0
+            ],
+            [
+              18,
+              1,
+              6,
+              2,
+              483,
+              0
+            ],
+            [
+              71,
+              0,
+              0,
+              1,
+              9,
+              420
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 69.92949656966599,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.07710748074253401,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 2376,
+          "only_a_correct": 236,
+          "only_b_correct": 76,
+          "both_wrong": 312,
+          "mcnemar_p": 3.1170614444147606e-20,
+          "accuracy_delta": {
+            "delta": -0.05333333333333334,
+            "ci95": [
+              -0.06466666666666666,
+              -0.042
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 2334,
+          "only_a_correct": 278,
+          "only_b_correct": 94,
+          "both_wrong": 294,
+          "mcnemar_p": 3.1292168528114113e-22,
+          "accuracy_delta": {
+            "delta": -0.06133333333333333,
+            "ci95": [
+              -0.07433333333333333,
+              -0.049
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 2376,
+          "only_a_correct": 236,
+          "only_b_correct": 76,
+          "both_wrong": 312,
+          "mcnemar_p": 3.1170614444147606e-20,
+          "accuracy_delta": {
+            "delta": -0.05333333333333334,
+            "ci95": [
+              -0.06466666666666666,
+              -0.042
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "occlusion@0.15",
+      "perturbation": "occlusion",
+      "severity": 0.15,
+      "seconds": 510.63430485699973
+    },
+    "occlusion@0.3": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.7433333333333333,
+          "accuracy_ci95": [
+            0.7273988640432836,
+            0.7586454295770577
+          ],
+          "macro_precision": 0.8157122945268779,
+          "macro_recall": 0.7531293496650365,
+          "macro_f1": 0.7362657169494266,
+          "per_class": {
+            "buildings": {
+              "precision": 0.4387646432374867,
+              "recall": 0.9427917620137299,
+              "f1": 0.5988372093023256,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9951807228915662,
+              "recall": 0.8713080168776371,
+              "f1": 0.9291338582677164,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8844339622641509,
+              "recall": 0.6781193490054249,
+              "f1": 0.7676560900716479,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8709677419354839,
+              "recall": 0.2571428571428571,
+              "f1": 0.3970588235294117,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7728,
+              "recall": 0.9470588235294117,
+              "f1": 0.8511013215859031,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9321266968325792,
+              "recall": 0.8223552894211577,
+              "f1": 0.8738069989395546,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              412,
+              0,
+              0,
+              0,
+              0,
+              25
+            ],
+            [
+              55,
+              413,
+              1,
+              0,
+              4,
+              1
+            ],
+            [
+              95,
+              2,
+              375,
+              19,
+              60,
+              2
+            ],
+            [
+              274,
+              0,
+              43,
+              135,
+              71,
+              2
+            ],
+            [
+              21,
+              0,
+              5,
+              1,
+              483,
+              0
+            ],
+            [
+              82,
+              0,
+              0,
+              0,
+              7,
+              412
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.92582610465009,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.644,
+          "accuracy_ci95": [
+            0.626691947660212,
+            0.6609397439068943
+          ],
+          "macro_precision": 0.7652317306678619,
+          "macro_recall": 0.6571733056120208,
+          "macro_f1": 0.6391653314762603,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3877551020408163,
+              "recall": 0.9565217391304348,
+              "f1": 0.5518151815181518,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9843342036553525,
+              "recall": 0.7953586497890295,
+              "f1": 0.879813302217036,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8288288288288288,
+              "recall": 0.49909584086799275,
+              "f1": 0.6230248306997742,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8507462686567164,
+              "recall": 0.21714285714285714,
+              "f1": 0.34597875569044007,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.5981675392670157,
+              "recall": 0.8960784313725491,
+              "f1": 0.717425431711146,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9415584415584416,
+              "recall": 0.5788423153692615,
+              "f1": 0.7169344870210136,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              418,
+              0,
+              0,
+              0,
+              4,
+              15
+            ],
+            [
+              85,
+              377,
+              2,
+              0,
+              9,
+              1
+            ],
+            [
+              128,
+              2,
+              276,
+              20,
+              125,
+              2
+            ],
+            [
+              232,
+              4,
+              46,
+              114,
+              129,
+              0
+            ],
+            [
+              46,
+              0,
+              7,
+              0,
+              457,
+              0
+            ],
+            [
+              169,
+              0,
+              2,
+              0,
+              40,
+              290
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.141859653988526,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.642,
+          "accuracy_ci95": [
+            0.6246731868614993,
+            0.6589636201005081
+          ],
+          "macro_precision": 0.7608848442815034,
+          "macro_recall": 0.654713573020049,
+          "macro_f1": 0.6386011080874836,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3890977443609023,
+              "recall": 0.9473684210526315,
+              "f1": 0.5516322451698868,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9788359788359788,
+              "recall": 0.7805907172995781,
+              "f1": 0.8685446009389671,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8424242424242424,
+              "recall": 0.5027124773960217,
+              "f1": 0.6296715741789355,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8275862068965517,
+              "recall": 0.22857142857142856,
+              "f1": 0.3582089552238806,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.5858064516129032,
+              "recall": 0.8901960784313725,
+              "f1": 0.7066147859922178,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9415584415584416,
+              "recall": 0.5788423153692615,
+              "f1": 0.7169344870210136,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              414,
+              0,
+              2,
+              0,
+              5,
+              16
+            ],
+            [
+              87,
+              370,
+              1,
+              1,
+              13,
+              2
+            ],
+            [
+              130,
+              1,
+              278,
+              23,
+              121,
+              0
+            ],
+            [
+              214,
+              3,
+              40,
+              120,
+              148,
+              0
+            ],
+            [
+              47,
+              1,
+              7,
+              1,
+              454,
+              0
+            ],
+            [
+              172,
+              3,
+              2,
+              0,
+              34,
+              290
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.211060472337216,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.644,
+          "accuracy_ci95": [
+            0.626691947660212,
+            0.6609397439068943
+          ],
+          "macro_precision": 0.7652317306678619,
+          "macro_recall": 0.6571733056120208,
+          "macro_f1": 0.6391653314762603,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3877551020408163,
+              "recall": 0.9565217391304348,
+              "f1": 0.5518151815181518,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9843342036553525,
+              "recall": 0.7953586497890295,
+              "f1": 0.879813302217036,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8288288288288288,
+              "recall": 0.49909584086799275,
+              "f1": 0.6230248306997742,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8507462686567164,
+              "recall": 0.21714285714285714,
+              "f1": 0.34597875569044007,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.5981675392670157,
+              "recall": 0.8960784313725491,
+              "f1": 0.717425431711146,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9415584415584416,
+              "recall": 0.5788423153692615,
+              "f1": 0.7169344870210136,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              418,
+              0,
+              0,
+              0,
+              4,
+              15
+            ],
+            [
+              85,
+              377,
+              2,
+              0,
+              9,
+              1
+            ],
+            [
+              128,
+              2,
+              276,
+              20,
+              125,
+              2
+            ],
+            [
+              232,
+              4,
+              46,
+              114,
+              129,
+              0
+            ],
+            [
+              46,
+              0,
+              7,
+              0,
+              457,
+              0
+            ],
+            [
+              169,
+              0,
+              2,
+              0,
+              40,
+              290
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 69.42133289733222,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.07191500846842926,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 1811,
+          "only_a_correct": 419,
+          "only_b_correct": 121,
+          "both_wrong": 649,
+          "mcnemar_p": 1.8787962833973936e-39,
+          "accuracy_delta": {
+            "delta": -0.09933333333333333,
+            "ci95": [
+              -0.115,
+              -0.08432500000000004
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 1790,
+          "only_a_correct": 440,
+          "only_b_correct": 136,
+          "both_wrong": 634,
+          "mcnemar_p": 2.4115485070455525e-38,
+          "accuracy_delta": {
+            "delta": -0.10133333333333333,
+            "ci95": [
+              -0.11666666666666667,
+              -0.086
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 1811,
+          "only_a_correct": 419,
+          "only_b_correct": 121,
+          "both_wrong": 649,
+          "mcnemar_p": 1.8787962833973936e-39,
+          "accuracy_delta": {
+            "delta": -0.09933333333333333,
+            "ci95": [
+              -0.115,
+              -0.08432500000000004
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "occlusion@0.3",
+      "perturbation": "occlusion",
+      "severity": 0.3,
+      "seconds": 506.7967378809999
+    },
+    "distractor@0.1": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.6203333333333333,
+          "accuracy_ci95": [
+            0.6028238123641313,
+            0.6375350780426402
+          ],
+          "macro_precision": 0.8215325555975967,
+          "macro_recall": 0.6246216385990585,
+          "macro_f1": 0.6396079941775584,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3000697836706211,
+              "recall": 0.9839816933638444,
+              "f1": 0.4598930481283423,
+              "support": 437
+            },
+            "forest": {
+              "precision": 1.0,
+              "recall": 0.3059071729957806,
+              "f1": 0.46849757673667203,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8655097613882863,
+              "recall": 0.7215189873417721,
+              "f1": 0.7869822485207099,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8606811145510835,
+              "recall": 0.5295238095238095,
+              "f1": 0.6556603773584906,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9325842696629213,
+              "recall": 0.48823529411764705,
+              "f1": 0.640926640926641,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9703504043126685,
+              "recall": 0.718562874251497,
+              "f1": 0.8256880733944955,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              430,
+              0,
+              0,
+              0,
+              0,
+              7
+            ],
+            [
+              325,
+              145,
+              1,
+              2,
+              1,
+              0
+            ],
+            [
+              108,
+              0,
+              399,
+              41,
+              5,
+              0
+            ],
+            [
+              189,
+              0,
+              46,
+              278,
+              12,
+              0
+            ],
+            [
+              240,
+              0,
+              15,
+              2,
+              249,
+              4
+            ],
+            [
+              141,
+              0,
+              0,
+              0,
+              0,
+              360
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 33.359862653665914,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.9096666666666666,
+          "accuracy_ci95": [
+            0.8988781854152738,
+            0.919407344529109
+          ],
+          "macro_precision": 0.9131648315680395,
+          "macro_recall": 0.9128426536727733,
+          "macro_f1": 0.9113492055354172,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9020044543429844,
+              "recall": 0.9267734553775744,
+              "f1": 0.9142212189616252,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9730848861283644,
+              "recall": 0.9915611814345991,
+              "f1": 0.9822361546499477,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9127659574468086,
+              "recall": 0.7757685352622061,
+              "f1": 0.8387096774193549,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8140703517587939,
+              "recall": 0.9257142857142857,
+              "f1": 0.8663101604278075,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.927063339731286,
+              "recall": 0.9470588235294117,
+              "f1": 0.9369544131910766,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.95,
+              "recall": 0.9101796407185628,
+              "f1": 0.929663608562691,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              405,
+              3,
+              2,
+              0,
+              3,
+              24
+            ],
+            [
+              0,
+              470,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              5,
+              429,
+              99,
+              19,
+              0
+            ],
+            [
+              2,
+              3,
+              23,
+              486,
+              11,
+              0
+            ],
+            [
+              3,
+              1,
+              13,
+              10,
+              483,
+              0
+            ],
+            [
+              38,
+              1,
+              1,
+              1,
+              4,
+              456
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.83230882066224,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.8663333333333333,
+          "accuracy_ci95": [
+            0.8536865883435577,
+            0.8780431084903534
+          ],
+          "macro_precision": 0.8754590607150434,
+          "macro_recall": 0.8700485826082889,
+          "macro_f1": 0.868136305744371,
+          "per_class": {
+            "buildings": {
+              "precision": 0.7096774193548387,
+              "recall": 0.9565217391304348,
+              "f1": 0.8148148148148149,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9755555555555555,
+              "recall": 0.9261603375527426,
+              "f1": 0.9502164502164502,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8683693516699411,
+              "recall": 0.7992766726943942,
+              "f1": 0.832391713747646,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.833648393194707,
+              "recall": 0.84,
+              "f1": 0.8368121442125236,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.9110671936758893,
+              "recall": 0.903921568627451,
+              "f1": 0.90748031496063,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9544364508393285,
+              "recall": 0.7944111776447106,
+              "f1": 0.8671023965141612,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              418,
+              2,
+              0,
+              0,
+              2,
+              15
+            ],
+            [
+              25,
+              439,
+              3,
+              1,
+              4,
+              2
+            ],
+            [
+              9,
+              4,
+              442,
+              81,
+              17,
+              0
+            ],
+            [
+              18,
+              2,
+              45,
+              441,
+              19,
+              0
+            ],
+            [
+              22,
+              1,
+              18,
+              6,
+              461,
+              2
+            ],
+            [
+              97,
+              2,
+              1,
+              0,
+              3,
+              398
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.708994655006485,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.9096666666666666,
+          "accuracy_ci95": [
+            0.8988781854152738,
+            0.919407344529109
+          ],
+          "macro_precision": 0.9131648315680395,
+          "macro_recall": 0.9128426536727733,
+          "macro_f1": 0.9113492055354172,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9020044543429844,
+              "recall": 0.9267734553775744,
+              "f1": 0.9142212189616252,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9730848861283644,
+              "recall": 0.9915611814345991,
+              "f1": 0.9822361546499477,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9127659574468086,
+              "recall": 0.7757685352622061,
+              "f1": 0.8387096774193549,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8140703517587939,
+              "recall": 0.9257142857142857,
+              "f1": 0.8663101604278075,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.927063339731286,
+              "recall": 0.9470588235294117,
+              "f1": 0.9369544131910766,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.95,
+              "recall": 0.9101796407185628,
+              "f1": 0.929663608562691,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              405,
+              3,
+              2,
+              0,
+              3,
+              24
+            ],
+            [
+              0,
+              470,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              5,
+              429,
+              99,
+              19,
+              0
+            ],
+            [
+              2,
+              3,
+              23,
+              486,
+              11,
+              0
+            ],
+            [
+              3,
+              1,
+              13,
+              10,
+              483,
+              0
+            ],
+            [
+              38,
+              1,
+              1,
+              1,
+              4,
+              456
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 71.30170746666136,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.08405831480622292,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 1782,
+          "only_a_correct": 79,
+          "only_b_correct": 947,
+          "both_wrong": 192,
+          "mcnemar_p": 1.1810001839945442e-189,
+          "accuracy_delta": {
+            "delta": 0.28933333333333333,
+            "ci95": [
+              0.2713333333333333,
+              0.30766666666666664
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 1769,
+          "only_a_correct": 92,
+          "only_b_correct": 830,
+          "both_wrong": 309,
+          "mcnemar_p": 2.6442771783976928e-149,
+          "accuracy_delta": {
+            "delta": 0.246,
+            "ci95": [
+              0.22865833333333332,
+              0.26366666666666666
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 1782,
+          "only_a_correct": 79,
+          "only_b_correct": 947,
+          "both_wrong": 192,
+          "mcnemar_p": 1.1810001839945442e-189,
+          "accuracy_delta": {
+            "delta": 0.28933333333333333,
+            "ci95": [
+              0.2713333333333333,
+              0.30766666666666664
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "distractor@0.1",
+      "perturbation": "distractor",
+      "severity": 0.1,
+      "seconds": 518.4513731480001
+    },
+    "distractor@0.18": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.36733333333333335,
+          "accuracy_ci95": [
+            0.3502625571583835,
+            0.384743430703403
+          ],
+          "macro_precision": 0.783721897935752,
+          "macro_recall": 0.37687863817859507,
+          "macro_f1": 0.35861451003651396,
+          "per_class": {
+            "buildings": {
+              "precision": 0.19506726457399104,
+              "recall": 0.9954233409610984,
+              "f1": 0.3262092238470191,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.96,
+              "recall": 0.05063291139240506,
+              "f1": 0.09619238476953908,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8043478260869565,
+              "recall": 0.5352622061482821,
+              "f1": 0.6427795874049946,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8608695652173913,
+              "recall": 0.18857142857142858,
+              "f1": 0.30937500000000007,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8956521739130435,
+              "recall": 0.2019607843137255,
+              "f1": 0.3296,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9863945578231292,
+              "recall": 0.2894211576846307,
+              "f1": 0.44753086419753085,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              435,
+              0,
+              1,
+              0,
+              0,
+              1
+            ],
+            [
+              446,
+              24,
+              2,
+              1,
+              0,
+              1
+            ],
+            [
+              241,
+              0,
+              296,
+              14,
+              2,
+              0
+            ],
+            [
+              370,
+              0,
+              46,
+              99,
+              10,
+              0
+            ],
+            [
+              386,
+              0,
+              20,
+              1,
+              103,
+              0
+            ],
+            [
+              352,
+              1,
+              3,
+              0,
+              0,
+              145
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 33.26775788466451,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.6173333333333333,
+          "accuracy_ci95": [
+            0.5998014336224661,
+            0.6345651298766574
+          ],
+          "macro_precision": 0.7876929048720909,
+          "macro_recall": 0.623817263658126,
+          "macro_f1": 0.6382961333641095,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3160961398397669,
+              "recall": 0.9931350114416476,
+              "f1": 0.47955801104972373,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9392523364485982,
+              "recall": 0.4240506329113924,
+              "f1": 0.5843023255813953,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8322295805739515,
+              "recall": 0.6817359855334539,
+              "f1": 0.7495029821073559,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.833922261484099,
+              "recall": 0.44952380952380955,
+              "f1": 0.5841584158415842,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.825065274151436,
+              "recall": 0.6196078431372549,
+              "f1": 0.7077267637178052,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9795918367346939,
+              "recall": 0.5748502994011976,
+              "f1": 0.7245283018867925,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              434,
+              1,
+              0,
+              0,
+              0,
+              2
+            ],
+            [
+              261,
+              201,
+              4,
+              1,
+              6,
+              1
+            ],
+            [
+              108,
+              3,
+              377,
+              44,
+              21,
+              0
+            ],
+            [
+              194,
+              4,
+              51,
+              236,
+              40,
+              0
+            ],
+            [
+              169,
+              3,
+              18,
+              1,
+              316,
+              3
+            ],
+            [
+              207,
+              2,
+              3,
+              1,
+              0,
+              288
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.692216174992915,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.7213333333333334,
+          "accuracy_ci95": [
+            0.7050145872362126,
+            0.7370859757280432
+          ],
+          "macro_precision": 0.7998303961035448,
+          "macro_recall": 0.7265674340458569,
+          "macro_f1": 0.7319892437444513,
+          "per_class": {
+            "buildings": {
+              "precision": 0.434826883910387,
+              "recall": 0.977116704805492,
+              "f1": 0.601832276250881,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9491017964071856,
+              "recall": 0.6687763713080169,
+              "f1": 0.7846534653465347,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.78125,
+              "recall": 0.7685352622061483,
+              "f1": 0.7748404740200547,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8489010989010989,
+              "recall": 0.5885714285714285,
+              "f1": 0.6951631046119234,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8295454545454546,
+              "recall": 0.7156862745098039,
+              "f1": 0.7684210526315789,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9553571428571429,
+              "recall": 0.6407185628742516,
+              "f1": 0.7670250896057348,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              427,
+              1,
+              1,
+              0,
+              1,
+              7
+            ],
+            [
+              143,
+              317,
+              7,
+              2,
+              3,
+              2
+            ],
+            [
+              47,
+              3,
+              425,
+              49,
+              28,
+              1
+            ],
+            [
+              96,
+              6,
+              72,
+              309,
+              41,
+              1
+            ],
+            [
+              96,
+              3,
+              38,
+              4,
+              365,
+              4
+            ],
+            [
+              173,
+              4,
+              1,
+              0,
+              2,
+              321
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.591202453665574,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.6173333333333333,
+          "accuracy_ci95": [
+            0.5998014336224661,
+            0.6345651298766574
+          ],
+          "macro_precision": 0.7876929048720909,
+          "macro_recall": 0.623817263658126,
+          "macro_f1": 0.6382961333641095,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3160961398397669,
+              "recall": 0.9931350114416476,
+              "f1": 0.47955801104972373,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9392523364485982,
+              "recall": 0.4240506329113924,
+              "f1": 0.5843023255813953,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8322295805739515,
+              "recall": 0.6817359855334539,
+              "f1": 0.7495029821073559,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.833922261484099,
+              "recall": 0.44952380952380955,
+              "f1": 0.5841584158415842,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.825065274151436,
+              "recall": 0.6196078431372549,
+              "f1": 0.7077267637178052,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9795918367346939,
+              "recall": 0.5748502994011976,
+              "f1": 0.7245283018867925,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              434,
+              1,
+              0,
+              0,
+              0,
+              2
+            ],
+            [
+              261,
+              201,
+              4,
+              1,
+              6,
+              1
+            ],
+            [
+              108,
+              3,
+              377,
+              44,
+              21,
+              0
+            ],
+            [
+              194,
+              4,
+              51,
+              236,
+              40,
+              0
+            ],
+            [
+              169,
+              3,
+              18,
+              1,
+              316,
+              3
+            ],
+            [
+              207,
+              2,
+              3,
+              1,
+              0,
+              288
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 71.25187006299771,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.06963379708031815,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 1047,
+          "only_a_correct": 55,
+          "only_b_correct": 805,
+          "both_wrong": 1093,
+          "mcnemar_p": 9.404579008252698e-172,
+          "accuracy_delta": {
+            "delta": 0.25,
+            "ci95": [
+              0.23333333333333334,
+              0.267
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 1041,
+          "only_a_correct": 61,
+          "only_b_correct": 1123,
+          "both_wrong": 775,
+          "mcnemar_p": 9.810454149497282e-254,
+          "accuracy_delta": {
+            "delta": 0.354,
+            "ci95": [
+              0.33566666666666667,
+              0.3720083333333333
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 1047,
+          "only_a_correct": 55,
+          "only_b_correct": 805,
+          "both_wrong": 1093,
+          "mcnemar_p": 9.404579008252698e-172,
+          "accuracy_delta": {
+            "delta": 0.25,
+            "ci95": [
+              0.23333333333333334,
+              0.267
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "distractor@0.18",
+      "perturbation": "distractor",
+      "severity": 0.18,
+      "seconds": 517.7391264580001
+    },
+    "jpeg@20": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.8856666666666667,
+          "accuracy_ci95": [
+            0.8737830648811891,
+            0.8965638498020096
+          ],
+          "macro_precision": 0.8918956832029714,
+          "macro_recall": 0.888880636876111,
+          "macro_f1": 0.8864753499636621,
+          "per_class": {
+            "buildings": {
+              "precision": 0.9393939393939394,
+              "recall": 0.851258581235698,
+              "f1": 0.8931572629051622,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9574036511156186,
+              "recall": 0.9957805907172996,
+              "f1": 0.9762150982419855,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9268867924528302,
+              "recall": 0.7106690777576854,
+              "f1": 0.8045035823950871,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.8063943161634103,
+              "recall": 0.8647619047619047,
+              "f1": 0.8345588235294118,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.8353140916808149,
+              "recall": 0.9647058823529412,
+              "f1": 0.8953594176524112,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.8859813084112149,
+              "recall": 0.9461077844311377,
+              "f1": 0.915057915057915,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              372,
+              4,
+              1,
+              1,
+              3,
+              56
+            ],
+            [
+              0,
+              472,
+              0,
+              0,
+              1,
+              1
+            ],
+            [
+              4,
+              5,
+              393,
+              102,
+              47,
+              2
+            ],
+            [
+              1,
+              7,
+              23,
+              454,
+              38,
+              2
+            ],
+            [
+              2,
+              4,
+              7,
+              5,
+              492,
+              0
+            ],
+            [
+              17,
+              1,
+              0,
+              1,
+              8,
+              474
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 33.01811595634233,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.8236666666666667,
+          "accuracy_ci95": [
+            0.8096178210591708,
+            0.8368876708659682
+          ],
+          "macro_precision": 0.8384140378595197,
+          "macro_recall": 0.8311496755633359,
+          "macro_f1": 0.8219340431261615,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8817966903073287,
+              "recall": 0.8535469107551488,
+              "f1": 0.8674418604651164,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8867924528301887,
+              "recall": 0.9915611814345991,
+              "f1": 0.9362549800796812,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9067524115755627,
+              "recall": 0.5099457504520796,
+              "f1": 0.6527777777777779,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7330960854092526,
+              "recall": 0.7847619047619048,
+              "f1": 0.7580496780128795,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7155425219941349,
+              "recall": 0.9568627450980393,
+              "f1": 0.8187919463087249,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9065040650406504,
+              "recall": 0.8902195608782435,
+              "f1": 0.8982880161127895,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              373,
+              11,
+              1,
+              6,
+              6,
+              40
+            ],
+            [
+              1,
+              470,
+              1,
+              0,
+              1,
+              1
+            ],
+            [
+              3,
+              12,
+              282,
+              138,
+              117,
+              1
+            ],
+            [
+              4,
+              21,
+              20,
+              412,
+              65,
+              3
+            ],
+            [
+              5,
+              5,
+              7,
+              4,
+              488,
+              1
+            ],
+            [
+              37,
+              11,
+              0,
+              2,
+              5,
+              446
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.55312160666775,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.8273333333333334,
+          "accuracy_ci95": [
+            0.8133920585046501,
+            0.8404373885298366
+          ],
+          "macro_precision": 0.8410081986169345,
+          "macro_recall": 0.8346201995885031,
+          "macro_f1": 0.8263422413440802,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8790697674418605,
+              "recall": 0.8649885583524027,
+              "f1": 0.8719723183391003,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8912213740458015,
+              "recall": 0.9852320675105485,
+              "f1": 0.9358717434869739,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9003115264797508,
+              "recall": 0.5226039783001808,
+              "f1": 0.6613272311212814,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7277397260273972,
+              "recall": 0.8095238095238095,
+              "f1": 0.7664562669071234,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7287878787878788,
+              "recall": 0.9431372549019608,
+              "f1": 0.8222222222222222,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.918918918918919,
+              "recall": 0.8822355289421158,
+              "f1": 0.90020366598778,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              378,
+              12,
+              2,
+              6,
+              5,
+              34
+            ],
+            [
+              0,
+              467,
+              1,
+              2,
+              3,
+              1
+            ],
+            [
+              4,
+              14,
+              289,
+              143,
+              103,
+              0
+            ],
+            [
+              2,
+              17,
+              20,
+              425,
+              60,
+              1
+            ],
+            [
+              6,
+              6,
+              8,
+              6,
+              481,
+              3
+            ],
+            [
+              40,
+              8,
+              1,
+              2,
+              8,
+              442
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.52936124766317,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.8236666666666667,
+          "accuracy_ci95": [
+            0.8096178210591708,
+            0.8368876708659682
+          ],
+          "macro_precision": 0.8384140378595197,
+          "macro_recall": 0.8311496755633359,
+          "macro_f1": 0.8219340431261615,
+          "per_class": {
+            "buildings": {
+              "precision": 0.8817966903073287,
+              "recall": 0.8535469107551488,
+              "f1": 0.8674418604651164,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8867924528301887,
+              "recall": 0.9915611814345991,
+              "f1": 0.9362549800796812,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.9067524115755627,
+              "recall": 0.5099457504520796,
+              "f1": 0.6527777777777779,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7330960854092526,
+              "recall": 0.7847619047619048,
+              "f1": 0.7580496780128795,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.7155425219941349,
+              "recall": 0.9568627450980393,
+              "f1": 0.8187919463087249,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.9065040650406504,
+              "recall": 0.8902195608782435,
+              "f1": 0.8982880161127895,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              373,
+              11,
+              1,
+              6,
+              6,
+              40
+            ],
+            [
+              1,
+              470,
+              1,
+              0,
+              1,
+              1
+            ],
+            [
+              3,
+              12,
+              282,
+              138,
+              117,
+              1
+            ],
+            [
+              4,
+              21,
+              20,
+              412,
+              65,
+              3
+            ],
+            [
+              5,
+              5,
+              7,
+              4,
+              488,
+              1
+            ],
+            [
+              37,
+              11,
+              0,
+              2,
+              5,
+              446
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 70.6285749910033,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.07855203050573667,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 2418,
+          "only_a_correct": 239,
+          "only_b_correct": 53,
+          "both_wrong": 290,
+          "mcnemar_p": 2.2776318345003365e-29,
+          "accuracy_delta": {
+            "delta": -0.062,
+            "ci95": [
+              -0.07300833333333333,
+              -0.051658333333333376
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 2411,
+          "only_a_correct": 246,
+          "only_b_correct": 71,
+          "both_wrong": 272,
+          "mcnemar_p": 9.476920504949353e-24,
+          "accuracy_delta": {
+            "delta": -0.058333333333333334,
+            "ci95": [
+              -0.06934166666666666,
+              -0.04766666666666667
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 2418,
+          "only_a_correct": 239,
+          "only_b_correct": 53,
+          "both_wrong": 290,
+          "mcnemar_p": 2.2776318345003365e-29,
+          "accuracy_delta": {
+            "delta": -0.062,
+            "ci95": [
+              -0.07300833333333333,
+              -0.051658333333333376
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "jpeg@20",
+      "perturbation": "jpeg",
+      "severity": 20,
+      "seconds": 514.5099698849999
+    },
+    "jpeg@8": {
+      "images": 3000,
+      "methods": {
+        "full_image": {
+          "images": 3000,
+          "accuracy": 0.7226666666666667,
+          "accuracy_ci95": [
+            0.7063698086445542,
+            0.7383940107231006
+          ],
+          "macro_precision": 0.75372570936104,
+          "macro_recall": 0.732761736769723,
+          "macro_f1": 0.7205938497225826,
+          "per_class": {
+            "buildings": {
+              "precision": 0.5056657223796034,
+              "recall": 0.816933638443936,
+              "f1": 0.6246719160104987,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.9570815450643777,
+              "recall": 0.9409282700421941,
+              "f1": 0.948936170212766,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8779661016949153,
+              "recall": 0.46835443037974683,
+              "f1": 0.6108490566037735,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.7383720930232558,
+              "recall": 0.4838095238095238,
+              "f1": 0.5845799769850404,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.6343402225755167,
+              "recall": 0.7823529411764706,
+              "f1": 0.7006145741878841,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.8089285714285714,
+              "recall": 0.9041916167664671,
+              "f1": 0.8539114043355325,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              357,
+              4,
+              4,
+              2,
+              4,
+              66
+            ],
+            [
+              16,
+              446,
+              0,
+              0,
+              1,
+              11
+            ],
+            [
+              67,
+              5,
+              259,
+              88,
+              119,
+              15
+            ],
+            [
+              131,
+              5,
+              24,
+              254,
+              102,
+              9
+            ],
+            [
+              93,
+              4,
+              8,
+              0,
+              399,
+              6
+            ],
+            [
+              42,
+              2,
+              0,
+              0,
+              4,
+              453
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.990163140310564,
+          "mean_classifier_calls": 1.0
+        },
+        "center_crop": {
+          "images": 3000,
+          "accuracy": 0.628,
+          "accuracy_ci95": [
+            0.6105508707445737,
+            0.6451217439817429
+          ],
+          "macro_precision": 0.6909877204741992,
+          "macro_recall": 0.6433745258325897,
+          "macro_f1": 0.6204687782616264,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3863157894736842,
+              "recall": 0.8398169336384439,
+              "f1": 0.5291997116077866,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8804780876494024,
+              "recall": 0.9324894514767933,
+              "f1": 0.9057377049180328,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8541666666666666,
+              "recall": 0.2965641952983725,
+              "f1": 0.4402684563758389,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.6705426356589147,
+              "recall": 0.3295238095238095,
+              "f1": 0.44189016602809705,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.5559440559440559,
+              "recall": 0.6235294117647059,
+              "f1": 0.5878003696857672,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.7984790874524715,
+              "recall": 0.8383233532934131,
+              "f1": 0.8179162609542358,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              367,
+              14,
+              1,
+              3,
+              6,
+              46
+            ],
+            [
+              22,
+              442,
+              0,
+              0,
+              1,
+              9
+            ],
+            [
+              113,
+              20,
+              164,
+              77,
+              156,
+              23
+            ],
+            [
+              216,
+              9,
+              17,
+              173,
+              89,
+              21
+            ],
+            [
+              165,
+              6,
+              10,
+              4,
+              318,
+              7
+            ],
+            [
+              67,
+              11,
+              0,
+              1,
+              2,
+              420
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.461818461678675,
+          "mean_classifier_calls": 1.0
+        },
+        "random_crop": {
+          "images": 3000,
+          "accuracy": 0.6266666666666667,
+          "accuracy_ci95": [
+            0.609206702286778,
+            0.6438026560361396
+          ],
+          "macro_precision": 0.6735809281487367,
+          "macro_recall": 0.6422085834899928,
+          "macro_f1": 0.6181417672686048,
+          "per_class": {
+            "buildings": {
+              "precision": 0.4094922737306843,
+              "recall": 0.8489702517162472,
+              "f1": 0.552494415487714,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8428030303030303,
+              "recall": 0.9388185654008439,
+              "f1": 0.8882235528942116,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8082901554404145,
+              "recall": 0.2820976491862568,
+              "f1": 0.41823056300268097,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.5962145110410094,
+              "recall": 0.36,
+              "f1": 0.4489311163895487,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.5758620689655173,
+              "recall": 0.6549019607843137,
+              "f1": 0.6128440366972477,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.8088235294117647,
+              "recall": 0.7684630738522954,
+              "f1": 0.7881269191402253,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              371,
+              13,
+              5,
+              5,
+              4,
+              39
+            ],
+            [
+              15,
+              445,
+              0,
+              2,
+              3,
+              9
+            ],
+            [
+              100,
+              18,
+              156,
+              113,
+              148,
+              18
+            ],
+            [
+              188,
+              18,
+              21,
+              189,
+              89,
+              20
+            ],
+            [
+              147,
+              8,
+              11,
+              5,
+              334,
+              5
+            ],
+            [
+              85,
+              26,
+              0,
+              3,
+              2,
+              385
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 32.44484093765217,
+          "mean_classifier_calls": 1.0
+        },
+        "reinforce": {
+          "images": 3000,
+          "accuracy": 0.628,
+          "accuracy_ci95": [
+            0.6105508707445737,
+            0.6451217439817429
+          ],
+          "macro_precision": 0.6909877204741992,
+          "macro_recall": 0.6433745258325897,
+          "macro_f1": 0.6204687782616264,
+          "per_class": {
+            "buildings": {
+              "precision": 0.3863157894736842,
+              "recall": 0.8398169336384439,
+              "f1": 0.5291997116077866,
+              "support": 437
+            },
+            "forest": {
+              "precision": 0.8804780876494024,
+              "recall": 0.9324894514767933,
+              "f1": 0.9057377049180328,
+              "support": 474
+            },
+            "glacier": {
+              "precision": 0.8541666666666666,
+              "recall": 0.2965641952983725,
+              "f1": 0.4402684563758389,
+              "support": 553
+            },
+            "mountain": {
+              "precision": 0.6705426356589147,
+              "recall": 0.3295238095238095,
+              "f1": 0.44189016602809705,
+              "support": 525
+            },
+            "sea": {
+              "precision": 0.5559440559440559,
+              "recall": 0.6235294117647059,
+              "f1": 0.5878003696857672,
+              "support": 510
+            },
+            "street": {
+              "precision": 0.7984790874524715,
+              "recall": 0.8383233532934131,
+              "f1": 0.8179162609542358,
+              "support": 501
+            }
+          },
+          "confusion_matrix": [
+            [
+              367,
+              14,
+              1,
+              3,
+              6,
+              46
+            ],
+            [
+              22,
+              442,
+              0,
+              0,
+              1,
+              9
+            ],
+            [
+              113,
+              20,
+              164,
+              77,
+              156,
+              23
+            ],
+            [
+              216,
+              9,
+              17,
+              173,
+              89,
+              21
+            ],
+            [
+              165,
+              6,
+              10,
+              4,
+              318,
+              7
+            ],
+            [
+              67,
+              11,
+              0,
+              1,
+              2,
+              420
+            ]
+          ],
+          "class_names": [
+            "buildings",
+            "forest",
+            "glacier",
+            "mountain",
+            "sea",
+            "street"
+          ],
+          "mean_latency_ms": 70.45569556166568,
+          "mean_steps": 1.0,
+          "mean_classifier_calls": 2.0,
+          "mean_episode_reward": 0.07109087232798339,
+          "stop_reasons": {
+            "agent_stop": 3000
+          }
+        }
+      },
+      "paired_vs_full_image": {
+        "center_crop": {
+          "both_correct": 1784,
+          "only_a_correct": 384,
+          "only_b_correct": 100,
+          "both_wrong": 732,
+          "mcnemar_p": 2.9188801601414423e-40,
+          "accuracy_delta": {
+            "delta": -0.09466666666666666,
+            "ci95": [
+              -0.108675,
+              -0.081
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "random_crop": {
+          "both_correct": 1767,
+          "only_a_correct": 401,
+          "only_b_correct": 113,
+          "both_wrong": 719,
+          "mcnemar_p": 8.28755298989353e-39,
+          "accuracy_delta": {
+            "delta": -0.096,
+            "ci95": [
+              -0.11134166666666667,
+              -0.08233333333333333
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        },
+        "reinforce": {
+          "both_correct": 1784,
+          "only_a_correct": 384,
+          "only_b_correct": 100,
+          "both_wrong": 732,
+          "mcnemar_p": 2.9188801601414423e-40,
+          "accuracy_delta": {
+            "delta": -0.09466666666666666,
+            "ci95": [
+              -0.108675,
+              -0.081
+            ],
+            "n_resamples": 2000,
+            "seed": 42
+          }
+        }
+      },
+      "condition": "jpeg@8",
+      "perturbation": "jpeg",
+      "severity": 8,
+      "seconds": 513.3599956830003
+    }
+  }
+}

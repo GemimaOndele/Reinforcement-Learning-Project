@@ -10,7 +10,7 @@ def test_summarize_trajectory_counts_reset_and_stop_inferences():
         {"step": 2, "action": "stop", "score": 0.7, "best_score": 0.7},
     ], stop_reason="agent_stop")
     assert result["steps"] == 2
-    assert result["classifier_calls"] == 3
+    assert result["classifier_calls"] == 4
     assert result["action_counts"] == {"right": 1, "stop": 1}
     assert result["best_score"] == pytest.approx(0.7)
 
@@ -27,17 +27,17 @@ def test_summarize_trajectory_rejects_missing_reset_and_nonfinite_scores():
 
 def test_summarize_episode_metrics_reports_cost_variability():
     result = summarize_episode_metrics([
-        {"steps": 2, "classifier_calls": 3, "stop_reason": "agent_stop"},
-        {"steps": 4, "classifier_calls": 5, "stop_reason": "max_steps"},
+        {"steps": 2, "classifier_calls": 4, "stop_reason": "agent_stop"},
+        {"steps": 4, "classifier_calls": 6, "stop_reason": "max_steps"},
     ])
     assert result["mean_steps"] == pytest.approx(3)
     assert result["std_steps"] == pytest.approx(1)
-    assert result["mean_classifier_calls"] == pytest.approx(4)
+    assert result["mean_classifier_calls"] == pytest.approx(5)
     assert result["stop_reasons"] == {"agent_stop": 1, "max_steps": 1}
 
 
 def test_summarize_episode_metrics_rejects_inconsistent_call_counts():
-    with pytest.raises(ValueError, match="steps \+ 1"):
+    with pytest.raises(ValueError, match="steps \+ 2"):
         summarize_episode_metrics([{"steps": 2, "classifier_calls": 2}])
 
 

@@ -106,6 +106,7 @@ def show_result(image, result, reasons):
     first, second = st.columns(2)
     with first:
         st.subheader("CNN · image entière")
+        st.caption("Prédiction de référence ; aucun gain REINFORCE n’est présumé.")
         st.image(image, use_container_width=True)
         st.metric(result["baseline"]["label"], f'{result["baseline"]["confidence"]:.1%}')
         st.caption(f'Inférence CNN : {result["baseline_ms"]:.1f} ms')
@@ -117,6 +118,8 @@ def show_result(image, result, reasons):
             st.image(annotate(image, result["final_window"]), use_container_width=True)
             st.metric(result["focused"]["label"], f'{result["focused"]["confidence"]:.1%}')
             st.caption(f'{result["steps"]} actions · {result["stop_reason"]} · {result["focused_ms"]:.1f} ms')
+    if result.get("focused") and result.get("trajectory") and tuple(result["final_window"]) == tuple(result["trajectory"][0]["window_xyxy"]):
+        st.info("ROI finale identique à la fenêtre initiale. La politique peut avoir exploré puis conservé la référence.")
     if reasons:
         st.warning("Contrôle humain conseillé : " + " ; ".join(reasons))
     else:
@@ -228,15 +231,19 @@ elif page == "Robustesse":
     st.subheader("Laboratoire de perturbations")
     st.caption("Importe une image pour visualiser une transformation réelle, même sans modèle. La comparaison IA nécessite le CNN.")
     file = st.file_uploader("Image de référence", type=["jpg","jpeg","png","webp"], key="robust_file")
-    kind = st.selectbox("Perturbation", ["Flou","Bruit","Luminosité réduite","Occultation"])
-    severity = st.slider("Intensité",1,5,2)
+    from src.evaluation.perturbations import DEFAULT_SEVERITIES, apply_perturbation
+    from PIL import Image
+    names = {"Flou":"blur","Bruit":"noise","Luminosité":"brightness","Occultation":"occlusion","Distracteurs de bordure":"distractor","Compression JPEG":"jpeg"}
+    kind = st.selectbox("Perturbation", list(names))
+    severity = st.selectbox("Niveau R4 (paramètre exact)", DEFAULT_SEVERITIES[names[kind]])
+    st.caption("Protocole R4 : 6 perturbations × 2 niveaux, seed 42, index 0 pour cette image illustrative.")
     if file:
         try:
             original = read_upload(file)
-            changed = perturb(original, kind, severity)
+            changed = Image.fromarray(apply_perturbation(original, names[kind], severity, seed=42, index=0))
             a,b = st.columns(2)
             a.image(original, caption="Original", use_container_width=True)
-            b.image(changed, caption=f"{kind} · {severity}/5", use_container_width=True)
+            b.image(changed, caption=f"{kind} · paramètre {severity:g}", use_container_width=True)
             if st.button("Comparer les prédictions", disabled=mode=="absent"):
                 engine = service()
                 st.session_state.robustness = (kind,severity,engine.analyze(original),engine.analyze(changed))
@@ -244,7 +251,7 @@ elif page == "Robustesse":
             st.error(str(exc))
     if st.session_state.robustness:
         k,s,original,changed = st.session_state.robustness
-        st.caption(f"Dernière comparaison réussie : {k} · {s}/5")
+        st.caption(f"Dernière comparaison réussie : {k} · paramètre {s:g}")
         rows = []
         for method in ("baseline","focused"):
             if original[method] and changed[method]:
@@ -277,6 +284,21 @@ elif page == "Laboratoire":
         selection = cfg.parent / "validation_selection.json"
         if selection.is_file():
             st.json(json.loads(selection.read_text(encoding="utf-8")))
+    summaries = sorted(RESULTS.glob("r4/seed_*/r4_summary.json"))
+    if summaries:
+        st.subheader("Évaluation statistique et robustesse R4")
+        selected_r4 = st.selectbox("Seed de politique", summaries, format_func=lambda p: p.parent.name)
+        summary = json.loads(selected_r4.read_text(encoding="utf-8"))
+        st.caption("Résultats enregistrés hors ligne ; les empreintes identifient les modèles évalués.")
+        st.json(summary["meta"])
+        rows = []
+        for condition, metrics in summary["conditions"].items():
+            for method, val in metrics["methods"].items():
+                paired = metrics["paired_vs_full_image"].get(method, {})
+                rows.append({"condition":condition,"méthode":method,"accuracy":val["accuracy"],"macro F1":val["macro_f1"],"IC 95 %":str(val["accuracy_ci95"]),"p McNemar":paired.get("mcnemar_p"),"latence ms":val["mean_latency_ms"]})
+        st.dataframe(pd.DataFrame(rows), hide_index=True)
+        for figure in sorted((selected_r4.parent / "figures").glob("*.png")):
+            st.image(str(figure), caption=figure.stem, use_container_width=True)
     test = ROOT / "outputs/test_metrics.json"
     if test.is_file():
         st.subheader("CNN — test officiel")

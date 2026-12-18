@@ -108,7 +108,10 @@ def main() -> None:
                         help="liste séparée par des virgules ; 'none' pour l'image propre seulement")
     parser.add_argument("--max-per-class", type=int, default=None, help="sous-échantillon stratifié (budget CPU)")
     parser.add_argument("--grid", action="store_true", help="ajoute la recherche en grille (confiance max + oracle) sur l'image propre")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=42,
+                        help="seed des perturbations, des recadrages aléatoires et du bootstrap")
+    parser.add_argument("--policy-seed", type=int, default=None,
+                        help="seed d'entraînement de la politique évaluée (distincte de --seed)")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--window-ratio", type=float, default=0.75)
     parser.add_argument("--max-steps", type=int, default=10)
@@ -196,7 +199,8 @@ def main() -> None:
 
     write_table(table_rows, args.output_dir)
     meta = {
-        "split": args.split, "images": len(rows), "seed": args.seed, "window_ratio": args.window_ratio,
+        "split": args.split, "images": len(rows), "seed": args.seed,
+        "policy_seed": args.policy_seed, "window_ratio": args.window_ratio,
         "max_steps": args.max_steps, "policy_mode": "deterministic",
         "policy_initial_window_ratio": 1.0 if policy.config.mask_invalid_actions else args.window_ratio, "conditions": [c for c in all_summaries],
         "severities": {k: list(v) for k, v in DEFAULT_SEVERITIES.items()},

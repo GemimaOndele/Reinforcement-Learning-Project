@@ -47,14 +47,31 @@ def build_manifest(root, validation_fraction=0.2, seed=42):
     train_all = scan(root, "seg_train", "train")
     test = scan(root, "seg_test", "test")
 
-    labels_by_hash = {}
+    # Keep every occurrence so a label conflict can be audited without changing
+    # either the source files or the official test cohort.
+    rows_by_hash = {}
     for row in train_all + test:
-        previous = labels_by_hash.setdefault(row["sha256"], row["label"])
-        if previous != row["label"]:
-            raise ValueError(
-                f"Identical image content has conflicting labels: {previous!r} and "
-                f"{row['label']!r} ({row['sha256']})"
+        rows_by_hash.setdefault(row["sha256"], []).append(row)
+    conflicts = {
+        digest: occurrences
+        for digest, occurrences in rows_by_hash.items()
+        if len({row["label"] for row in occurrences}) > 1
+    }
+    if conflicts:
+        details = []
+        for digest, occurrences in sorted(conflicts.items()):
+            locations = ", ".join(
+                f"{row['filepath']} [label={row['label']}, split={row['split']}]"
+                for row in sorted(occurrences, key=lambda item: item["filepath"])
             )
+            details.append(f"SHA-256 {digest}: {locations}")
+        raise ValueError(
+            "Identical image content has conflicting labels. No manifest was written; "
+            "inspect these source records and resolve the dataset provenance:
+- "
+            + "
+- ".join(details)
+        )
 
     test_hashes = {row["sha256"] for row in test}
     seen = set()

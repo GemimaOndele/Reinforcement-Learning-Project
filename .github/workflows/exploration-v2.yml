@@ -4,6 +4,13 @@ on:
     branches: [integration-v2-exploration]
     paths:
       - '.github/workflows/exploration-v2.yml'
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - 'pyproject.toml'
+      - 'setup.cfg'
+      - 'docs/**'
   workflow_dispatch:
 permissions:
   contents: read

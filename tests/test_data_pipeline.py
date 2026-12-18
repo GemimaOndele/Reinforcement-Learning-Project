@@ -63,5 +63,11 @@ def test_manifest_rejects_identical_image_with_conflicting_labels(tmp_path):
         if index == 0:
             duplicate_bytes = path.read_bytes()
     (tmp_path / "seg_train" / "forest" / "conflict.jpg").write_bytes(duplicate_bytes)
-    with pytest.raises(ValueError, match="conflicting labels"):
+    with pytest.raises(ValueError, match="conflicting labels") as exc:
         build_manifest(tmp_path, seed=42)
+    message = str(exc.value)
+    assert "seg_train/buildings/sample.jpg" in message
+    assert "seg_train/forest/conflict.jpg" in message
+    assert "label=buildings" in message and "label=forest" in message
+    assert "split=train" in message
+    assert "No manifest was written" in message

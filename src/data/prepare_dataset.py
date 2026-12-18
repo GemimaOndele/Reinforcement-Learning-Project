@@ -67,10 +67,8 @@ def build_manifest(root, validation_fraction=0.2, seed=42):
             details.append(f"SHA-256 {digest}: {locations}")
         raise ValueError(
             "Identical image content has conflicting labels. No manifest was written; "
-            "inspect these source records and resolve the dataset provenance:
-- "
-            + "
-- ".join(details)
+            "inspect these source records and resolve the dataset provenance:\\n- "
+            + "\\n- ".join(details)
         )
 
     test_hashes = {row["sha256"] for row in test}

@@ -175,7 +175,7 @@ jobs:
       - run: python scripts/download_intel_v2.py
       - name: Evaluate frozen models on all 3000 test images, six perturbations and two levels
         run: |
-          python -m scripts.r4_evaluate --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --policy rl/best_reinforce_checkpoint.pt --output-dir "r4" --split test --grid --seed 42 --window-ratio .75 --max-steps 10 --device cpu --train-metrics rl/train_metrics.csv --eval-metrics rl/eval_metrics.csv
+          python -m scripts.r4_evaluate --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --policy rl/best_reinforce_checkpoint.pt --output-dir "r4" --split test --grid --seed 42 --policy-seed "${{ matrix.seed }}" --window-ratio .75 --max-steps 10 --device cpu --train-metrics rl/train_metrics.csv --eval-metrics rl/eval_metrics.csv
           python -m pip freeze > r4/environment_versions.txt
           cp frozen/frozen_selection.json r4/
       - name: CNN official test metrics
@@ -187,3 +187,23 @@ jobs:
           name: v2-r4-test-seed-${{ matrix.seed }}
           path: r4/
           retention-days: 14
+  aggregate:
+    needs: r4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: v2-r4-test-seed-*
+          path: r4-artifacts
+          merge-multiple: false
+      - name: Aggregate policy seeds 42, 43 and 44
+        run: python scripts/aggregate_v2_r4.py r4-artifacts r4-aggregate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v2-r4-multi-seed-summary
+          path: r4-aggregate/
+          retention-days: 30

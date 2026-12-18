@@ -1,0 +1,40 @@
+name: SceneFocus app checks
+on:
+  push:
+    branches: [R4-web-app]
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'app/**'
+      - 'src/scenefocus/**'
+      - 'tests/test_scenefocus_app.py'
+      - '.github/workflows/scenefocus-app.yml'
+permissions:
+  contents: read
+jobs:
+  app-tests:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Overlay pinned scientific sources for integration tests only
+        run: |
+          git fetch origin 258c7e5391d0bd43315420c4701b11cc2e2486ce c76bff950d655379d2b6f134fb6811e3292e27c8 221f4c56e3881c8c8c70632b0ceda8e615edcd6d
+          git archive 258c7e5391d0bd43315420c4701b11cc2e2486ce src/agents | tar -x
+          git archive c76bff950d655379d2b6f134fb6811e3292e27c8 src/models/classifier.py | tar -x
+          git archive 221f4c56e3881c8c8c70632b0ceda8e615edcd6d src/environment | tar -x
+      - name: Install dependencies
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy pillow gymnasium pandas streamlit pytest matplotlib scikit-learn
+      - name: Test full app interface and synthetic checkpoints
+        run: |
+          python -c "from src.environment.region_selection import RegionSelectionEnv; from src.models.classifier import SceneClassifier; from src.agents.reinforce import ReinforceAgent"
+          python -m pytest -q tests/test_scenefocus_app.py -rs

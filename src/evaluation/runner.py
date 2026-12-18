@@ -163,6 +163,17 @@ def summarize(records: Sequence[dict], truth: Sequence[int], class_names: Sequen
             metrics["mean_steps"] = float(np.mean([r["reinforce"]["steps"] for r in records]))
             metrics["mean_classifier_calls"] = float(np.mean([r["reinforce"]["classifier_calls"] for r in records]))
             metrics["mean_episode_reward"] = float(np.mean([r["reinforce"]["reward"] for r in records]))
+            changed_roi = [
+                tuple(r["box"]["reinforce"]) != tuple(r["box"]["full_image"])
+                for r in records
+            ]
+            metrics["changed_final_roi_fraction"] = float(np.mean(changed_roi))
+            changed_indices = [i for i, changed in enumerate(changed_roi) if changed]
+            metrics["changed_final_roi_images"] = len(changed_indices)
+            metrics["changed_final_roi_accuracy"] = (
+                float(np.mean([preds[i] == truth[i] for i in changed_indices]))
+                if changed_indices else None
+            )
             stops: dict[str, int] = {}
             for r in records:
                 key = str(r["reinforce"]["stop_reason"])

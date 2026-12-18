@@ -53,10 +53,10 @@ def test_v2_r4_aggregator_combines_policy_seeds_and_keeps_shared_eval_seed(tmp_p
     assert result["policy_seeds"] == [42, 43, 44]
     assert result["perturbation_bootstrap_seed"] == 42
     reinforce = next(row for row in result["rows"] if row["method"] == "reinforce")
-    assert reinforce["accuracy"]["mean"] == 0.70
+    assert abs(reinforce["accuracy"]["mean"] - 0.70) < 1e-12
     assert reinforce["accuracy"]["sample_std"] > 0
-    assert reinforce["delta_vs_full"]["mean"] == 0.02
-    assert reinforce["changed_final_roi_accuracy"]["mean"] == 0.70
+    assert abs(reinforce["delta_vs_full"]["mean"] - 0.02) < 1e-12
+    assert abs(reinforce["changed_final_roi_accuracy"]["mean"] - 0.70) < 1e-12
     assert (output / "r4_multi_seed_summary.csv").is_file()
     assert (output / "r4_multi_seed_summary.md").is_file()
 

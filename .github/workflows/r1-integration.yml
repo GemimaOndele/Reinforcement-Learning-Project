@@ -26,9 +26,9 @@ jobs:
           python-version: '3.11'
       - name: Overlay pinned R2 and R3 source snapshots in CI only
         run: |
-          git fetch origin 101323d2902b731f6d3a33f213573aea9f4f65da 94a25ee2b8c0f1fbfb0f4aa81c29958f18017ae4
-          git archive 101323d2902b731f6d3a33f213573aea9f4f65da src/models/classifier.py | tar -x
-          git archive 94a25ee2b8c0f1fbfb0f4aa81c29958f18017ae4 src/environment | tar -x
+          git fetch origin c76bff950d655379d2b6f134fb6811e3292e27c8 221f4c56e3881c8c8c70632b0ceda8e615edcd6d
+          git archive c76bff950d655379d2b6f134fb6811e3292e27c8 src/models/classifier.py | tar -x
+          git archive 221f4c56e3881c8c8c70632b0ceda8e615edcd6d src/environment | tar -x
       - name: Install CPU dependencies
         run: |
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu

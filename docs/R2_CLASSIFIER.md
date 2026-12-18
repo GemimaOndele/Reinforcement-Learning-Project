@@ -12,7 +12,7 @@ python -m src.data.eda --data-root /chemin/vers/intel-image-classification
 python -m src.data.prepare_dataset --data-root /chemin/vers/intel-image-classification --seed 42
 ```
 
-Le manifeste `outputs/data_manifest.csv` référence les images sans les copier et inclut le SHA-256 de chaque fichier. Les copies binaires identiques sont dédupliquées dans `seg_train`; toute copie présente dans `seg_test` est exclue du train/validation, tandis que les fichiers du test officiel sont conservés. Les contenus identiques portant des labels différents font échouer la préparation. Le reste de `seg_train` est séparé de manière stratifiée (80 % train, 20 % validation).
+Le manifeste `outputs/data_manifest.csv` référence les images sans les copier et inclut le SHA-256 de chaque fichier. Les copies binaires identiques sont dédupliquées dans `seg_train`; toute copie présente dans `seg_test` est exclue du train/validation, tandis que les fichiers du test officiel sont conservés. Les contenus identiques portant des labels différents font échouer la préparation avec un diagnostic listant, pour chaque SHA-256 en conflit, tous les chemins, labels et splits concernés. Aucun manifeste n'est écrit dans ce cas : les fichiers source et le test officiel ne sont jamais corrigés ou supprimés automatiquement. Le conflit doit être audité à la source avant de relancer la préparation. Le reste de `seg_train` est séparé de manière stratifiée (80 % train, 20 % validation).
 
 ## Entraînement et évaluation
 

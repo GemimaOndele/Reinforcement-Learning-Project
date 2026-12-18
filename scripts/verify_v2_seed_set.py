@@ -25,8 +25,8 @@ selected=max(reports,key=lambda r:(r["full_validation"]["macro_f1"],r["full_vali
 metrics={}
 for name in ("accuracy","macro_f1","mean_steps","first_stop_fraction","changed_final_roi_fraction"):
     values=[float(r["full_validation"][name]) for r in reports]
-    metrics[name]={"mean":statistics.fmean(values),"std":statistics.pstdev(values),"values":values}
-out={"scope":"validation-only-freeze","seeds":[42,43,44],"cnn_sha256":cnn,"manifest_sha256":manifest,
+    metrics[name]={"mean":statistics.fmean(values),"std":statistics.stdev(values),"values":values}
+out={"scope":"validation-only-freeze","seeds":[42,43,44],"n_seeds":len(reports),"dispersion":"sample standard deviation (n=3)","cnn_sha256":cnn,"manifest_sha256":manifest,
      "selected_seed":selected["seed"],"selected_policy_sha256":selected["selected_policy_sha256"],"metrics":metrics,
      "test_used_for_selection":False,"note":"No promotion on the basis of test metrics. Intel test was previously observed for v1; v2 test is exploratory."}
 (root/"frozen_selection.json").write_text(json.dumps(out,indent=2))

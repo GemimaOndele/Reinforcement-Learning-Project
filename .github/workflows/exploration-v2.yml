@@ -17,7 +17,7 @@ permissions:
   actions: read
 concurrency:
   group: scenefocus-exploration-v2
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   OMP_NUM_THREADS: '2'
   MKL_NUM_THREADS: '2'
@@ -73,6 +73,7 @@ jobs:
           python scripts/train_classifier.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --output cnn/resnet18_best.pt --seed 42 --epochs 10
           python -m pip freeze > cnn/environment_versions.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: v2-cnn-frozen
           path: cnn/

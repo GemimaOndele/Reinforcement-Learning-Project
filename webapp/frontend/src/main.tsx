@@ -16,18 +16,18 @@ function App(){
  const [mode,setMode]=useState('loading'),[file,setFile]=useState<File|null>(null),[url,setUrl]=useState(''),[data,setData]=useState<Analysis|null>(null),[history,setHistory]=useState<Analysis[]>([]),[step,setStep]=useState(0),[playing,setPlaying]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[page,setPage]=useState('Dashboard');
  useEffect(()=>{let active=true;async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error();const x=await r.json();if(active){setMode(x.mode);setStorage(x.storage)}}catch{if(active)setMode('offline')}}void refresh();const timer=window.setInterval(refresh,15000);return()=>{active=false;clearInterval(timer)}},[]);
  useEffect(()=>{if(!file){setUrl('');return}const u=URL.createObjectURL(file);setUrl(u);return()=>URL.revokeObjectURL(u)},[file]);
- const [liveFrames,setLiveFrames]=useState<Frame[]>([]),[liveSize,setLiveSize]=useState<{width:number;height:number}|null>(null),[liveBaseline,setLiveBaseline]=useState<Prediction|null>(null),[phase,setPhase]=useState(''),[dragging,setDragging]=useState(false);
+ const [liveFrames,setLiveFrames]=useState<Frame[]>([]),[liveSize,setLiveSize]=useState<{width:number;height:number}|null>(null),[liveBaseline,setLiveBaseline]=useState<Prediction|null>(null),[imageSize,setImageSize]=useState<{width:number;height:number}|null>(null),[phase,setPhase]=useState(''),[dragging,setDragging]=useState(false);
  const [workspace,setWorkspace]=useState(''),[storage,setStorage]=useState('session'),[recovery,setRecovery]=useState(''),[workspaceBusy,setWorkspaceBusy]=useState(false);
 
  async function createWorkspace(){if(busy||workspaceBusy)return;setWorkspaceBusy(true);try{const r=await fetch('/api/workspaces',{method:'POST'});if(!r.ok)throw Error();const x=await r.json();setWorkspace(x.key);setHistory([]);setData(null);setPlaying(false);setStep(0);setError('')}catch{setError('Création de clé indisponible')}finally{setWorkspaceBusy(false)}}
  async function restore(){if(busy||workspaceBusy)return;setWorkspaceBusy(true);try{const r=await fetch('/api/history',{headers:{'X-Workspace-Key':recovery}});if(!r.ok)throw Error();const x=await r.json();setWorkspace(recovery);setHistory(x.records.reverse());setData(null);setPlaying(false);setStep(0);setRecovery('');setError('')}catch{setError('Historique indisponible ou clé invalide')}finally{setWorkspaceBusy(false)}}
  const [budget,setBudget]=useState(10),[threshold,setThreshold]=useState(.6);
  const frames=busy?liveFrames:(data?.result.trajectory??liveFrames);
- const dims=data??liveSize;
+ const dims=data??liveSize??imageSize;
  const current=frames[step];
  const actionLabels:Record<string,string>={reset:'Image de départ',up:'Déplacement haut',down:'Déplacement bas',left:'Déplacement gauche',right:'Déplacement droite',shrink:'Réduction de fenêtre',stop:'Arrêt'};
  const actionText=(name:string)=>actionLabels[name.toLowerCase()]??name;
- function chooseFile(next:File|null){setPlaying(false);setData(null);setLiveFrames([]);setLiveSize(null);setLiveBaseline(null);setStep(0);setPhase('');setError('');setFile(next)}
+ function chooseFile(next:File|null){setPlaying(false);setData(null);setLiveFrames([]);setLiveSize(null);setImageSize(null);setLiveBaseline(null);setStep(0);setPhase('');setError('');setFile(next)}
  useEffect(()=>{if(!playing)return;if(step>=frames.length-1){setPlaying(false);return}const t=window.setTimeout(()=>setStep(step+1),750);return()=>clearTimeout(t)},[playing,frames.length,step]);
  async function analyze(){
   if(!file||busy||workspaceBusy)return;
@@ -70,13 +70,13 @@ function App(){
     <button className="primary" disabled={!file||busy||workspaceBusy||!['cnn','full'].includes(mode)} onClick={analyze}>{busy?'Analyse en cours…':'Analyser'}</button>
    </div>
    {error&&<p className="error" role="alert">{error}</p>}
-   <div className="viewer">{url?<div className="stage"><img src={url} alt="Image à analyser"/>{box&&dims&&<div className="roi" style={{left:100*box[0]/dims.width+'%',top:100*box[1]/dims.height+'%',width:100*(box[2]-box[0])/dims.width+'%',height:100*(box[3]-box[1])/dims.height+'%'}}><span>{current?actionText(current.action):'ROI'}</span></div>}</div>:<div className="viewer-empty"><div className="target-icon"><i/></div><h3>Votre scène apparaîtra ici</h3><p>Glissez une image ou utilisez le sélecteur.</p></div>}</div>
-   <div className="viewer-footer"><span>{dims?dims.width+' × '+dims.height+' px':'Aucune image analysée'}</span><span>{busy?phase:data?'Résultat calculé':'Prêt à analyser'}</span></div>
+   <div className="viewer">{url?<div className="stage" style={{width:dims?`min(100%, ${Math.max(1,Math.round(430*dims.width/dims.height))}px)`:"min(100%, 430px)"}}><img src={url} alt="Image à analyser" onLoad={e=>setImageSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>{box&&dims&&<div className="roi" style={{left:100*box[0]/dims.width+'%',top:100*box[1]/dims.height+'%',width:100*(box[2]-box[0])/dims.width+'%',height:100*(box[3]-box[1])/dims.height+'%'}}><span>{current?actionText(current.action):'ROI'}</span></div>}</div>:<div className="viewer-empty"><div className="target-icon"><i/></div><h3>Votre scène apparaîtra ici</h3><p>Glissez une image ou utilisez le sélecteur.</p></div>}</div>
+   <div className="viewer-footer"><span>{dims?dims.width+' × '+dims.height+' px · affichage agrandi':'Aucune image analysée'}</span><span>{busy?phase:data?'Résultat calculé':'Prêt à analyser'}</span></div>
    {frames.length>0&&<div className="controls"><button className="secondary" disabled={busy} onClick={()=>{if(step===frames.length-1)setStep(0);setPlaying(!playing)}}>{playing?'Pause':'Lecture'}</button><input aria-label="Étape" type="range" min="0" max={frames.length-1} value={step} disabled={busy} onChange={e=>{setPlaying(false);setStep(+e.target.value)}}/><span>{step+1}/{frames.length}</span></div>}
   </section>
   <section className="panel trace"><div className="panel-heading"><div><h2>Activité de l’agent</h2><p>{busy?'Événements reçus du serveur':'Trajectoire réelle de la dernière analyse'}</p></div></div>
    <div className="trace-metrics"><div><small>Actions</small><strong>{frames.length?Math.max(0,frames.length-1):'—'}</strong></div><div><small>Budget</small><strong>{budget}</strong></div></div>
-   <div className="trace-status"><span className={busy?'pulse-dot':'idle-dot'}/>{phase||'En attente d’une image'}</div>
+   <div className="trace-status"><span className={busy?'pulse-dot':'idle-dot'}/>{playing?'Relecture de la trajectoire':phase||'En attente d’une image'}</div>
    <ol className="timeline">{frames.map((f,i)=><li className={i===step?'selected':''} key={i}><button disabled={busy} onClick={()=>{setPlaying(false);setStep(i)}}><span className="timeline-dot"/><span><b>{actionText(f.action)}</b><small>Étape {f.step}{f.score!=null?' · Score '+f.score.toFixed(3):''}</small></span><span className="step-count">{String(i+1).padStart(2,'0')}</span></button></li>)}</ol>
    {!frames.length&&<p className="muted">{busy?'En attente des premières décisions…':'Aucune action enregistrée.'}</p>}
    {data?.result.stop_reason&&<p className="stop-reason">Fin : {data.result.stop_reason}</p>}

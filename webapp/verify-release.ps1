@@ -18,6 +18,8 @@ foreach ($seed in 42,43,44) {
     $r4 = Get-Content (Require-File "v2-r4-test-seed-$seed/r4_summary.json") -Raw | ConvertFrom-Json
     if ($r4.meta.policy_seed -ne $seed -or $r4.meta.split -ne 'test' -or $r4.meta.images -ne 3000 -or $r4.meta.classifier_sha256 -ne $cnnHash -or $r4.meta.manifest_sha256 -ne $manifestHash) { throw "Invalid R4 provenance: $seed" }
 }
-$null = Require-File 'v2-r4-multi-seed-summary/r4_multi_seed_summary.json'
+$aggregate = Get-Content (Require-File 'v2-r4-multi-seed-summary/r4_multi_seed_summary.json') -Raw | ConvertFrom-Json
+$m = $aggregate.meta
+if ($m.n_seeds -ne 3 -or (@($m.policy_seeds | Sort-Object) -join ',') -ne '42,43,44' -or $m.split -ne 'test' -or $m.images -ne 3000 -or $m.classifier_sha256 -ne $cnnHash -or $m.manifest_sha256 -ne $manifestHash -or $m.test_used_for_selection -isnot [bool] -or $m.test_used_for_selection -ne $false) { throw 'Invalid aggregate provenance' }
 Write-Host 'Artifact presence and provenance checks passed for seeds 42, 43, 44.'
 Write-Host 'Still required: successful source workflow, actual inference acceptance, report, video and ZIP inspection.'

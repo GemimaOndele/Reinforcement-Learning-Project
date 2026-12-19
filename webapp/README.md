@@ -41,3 +41,7 @@ $m = Get-Content $env:SCENEFOCUS_SELECTION -Raw | ConvertFrom-Json
 if ($m.test_used_for_selection -ne $false -or (Get-FileHash $env:SCENEFOCUS_CNN -Algorithm SHA256).Hash -ne $m.classifier_sha256 -or (Get-FileHash $env:SCENEFOCUS_POLICY -Algorithm SHA256).Hash -ne $m.selected_policy_sha256) { throw "Checkpoint provenance verification failed" }
 ```
 The demonstration uses the policy selected by the validation-only freeze, never by test accuracy. Keep all three seeds for the scientific report. After starting the API, verify /readyz and /api/status before recording the demo. Do not commit the downloaded release artifacts or workspace keys.
+
+## Render migration gate
+The existing trained candidate service runs Streamlit from integration-candidate with automatic deployment disabled. Preserve it until the full-stack candidate passes real inference acceptance. Do not switch its branch or startup command merely because the web smoke CI passes.
+For a separate candidate deployment use the repository root as Docker build context, webapp/Dockerfile, and /healthz for process health. Supply verified model artifacts through an authorized provisioning mechanism; the Dockerfile does not embed them. Require /readyz HTTP 200 and /api/status full mode before advertising inference. Verify memory usage under the free-plan limit and reject public rollout if resource or access controls are insufficient. Keep the existing service available as rollback; do not upgrade to a paid plan without approval.

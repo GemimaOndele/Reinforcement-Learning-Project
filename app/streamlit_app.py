@@ -194,11 +194,45 @@ st.markdown('<div class="sf-head"><small>VISION INTELLIGENCE / SCENEFOCUS</small
 st.write("")
 if page == "Vue générale":
     h = st.session_state.history
+    df = pd.DataFrame(h)
+    total = len(h)
+    reviews = sum(bool(x.get("review")) for x in h)
+    paired = [x for x in h if x.get("focused") is not None]
+    def average(key, rows):
+        values = [float(x[key]) for x in rows if x.get(key) is not None]
+        return sum(values) / len(values) if values else None
+    def display(value, fmt):
+        return format(value, fmt) if value is not None else "—"
+    st.caption("PILOTAGE OPÉRATIONNEL · Historique privé chargé dans cette session")
     a,b,c,d = st.columns(4)
-    a.metric("Analyses de session", len(h))
-    b.metric("À vérifier", sum(x["review"] for x in h))
-    c.metric("Classes reconnues", len(CLASSES))
+    a.metric("Analyses", total)
+    b.metric("Taux de revue", display(reviews / total if total else None, ".1%"))
+    c.metric("Comparaisons RL", len(paired))
     d.metric("Moteurs disponibles", {"absent":"0/2","cnn":"1/2","full":"2/2"}[mode])
+    a,b,c,d = st.columns(4)
+    a.metric("Confiance CNN", display(average("baseline_confidence", h), ".1%"))
+    b.metric("Confiance RL", display(average("focused_confidence", paired), ".1%"))
+    c.metric("Latence CNN (ms)", display(average("baseline_ms", h), ".1f"))
+    d.metric("Latence RL (ms)", display(average("focused_ms", paired), ".1f"))
+    st.caption("Moyennes descriptives des analyses chargées. La confiance ne mesure pas l'exactitude ; les scores scientifiques sont dans le Laboratoire.")
+    if paired:
+        a,b,c = st.columns(3)
+        a.metric("Actions RL moyennes", display(average("steps", paired), ".1f"))
+        b.metric("Accord CNN / RL", display(sum(x["baseline"] == x["focused"] for x in paired)/len(paired), ".1%"))
+        delta = [float(x["focused_confidence"])-float(x["baseline_confidence"]) for x in paired if x.get("focused_confidence") is not None and x.get("baseline_confidence") is not None]
+        c.metric("Écart de confiance (pts)", display(100*sum(delta)/len(delta) if delta else None, "+.1f"))
+    if total:
+        left, right = st.columns(2)
+        with left:
+            st.subheader("Contrôle humain")
+            st.bar_chart(pd.Series({"À vérifier": reviews, "Sans alerte": total-reviews}, name="Analyses"))
+        with right:
+            st.subheader("Activité quotidienne (UTC)")
+            dates = pd.to_datetime(df["date_utc"], errors="coerce", utc=True).dropna()
+            if not dates.empty:
+                st.line_chart(dates.dt.floor("D").value_counts().sort_index().rename("Analyses"))
+    else:
+        st.info("Les KPI de performance opérationnelle seront calculés après la première analyse. Aucun résultat fictif.")
     st.subheader("État opérationnel")
     x,y,z = st.columns(3)
     x.metric("CNN", "Présent" if CNN.is_file() else "Absent")
@@ -207,7 +241,9 @@ if page == "Vue générale":
     if mode != "full":
         st.info("Les analyses IA seront activées à réception des poids entraînés. Le laboratoire de perturbations est déjà utilisable.")
     st.subheader("Flux d'inspection")
-    st.markdown("**Importer → CNN image entière → REINFORCE → Comparer → Exporter**")
+    for col, (number, label) in zip(st.columns(5), [("01","Importer"),("02","CNN"),("03","Explorer"),("04","Comparer"),("05","Exporter")]):
+        col.metric(label, number)
+    st.caption("Étapes du pipeline, et non progression d'une analyse en cours.")
     st.info("L'application trie six catégories de scènes ; elle ne détecte pas les dommages, défauts matériels ou risques physiques.")
     st.subheader("Catégories de scènes")
     names = {"buildings":"Bâtiments","forest":"Forêt","glacier":"Glacier","mountain":"Montagne","sea":"Mer","street":"Rue"}

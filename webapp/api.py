@@ -1,0 +1,70 @@
+"""Same-origin SceneFocus API; only verified checkpoints are served."""
+import os
+import json
+from pathlib import Path
+from functools import lru_cache
+from threading import Lock
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException
+from fastapi.staticfiles import StaticFiles
+from src.scenefocus.inference import InferenceService, decode_image, flag_result, sha256_file, MAX_BYTES, CLASSES
+
+ROOT = Path(__file__).resolve().parents[1]
+CNN = Path(os.getenv("SCENEFOCUS_CNN", str(ROOT / "outputs/resnet18_best.pt")))
+POLICY = Path(os.getenv("SCENEFOCUS_POLICY", str(ROOT / "results/reinforce/seed42/best_reinforce_checkpoint.pt")))
+REPORT = Path(os.getenv("SCENEFOCUS_SELECTION", str(POLICY.parent / "validation_selection.json")))
+app = FastAPI(title="SceneFocus AI")
+lock = Lock()
+
+@lru_cache(maxsize=4)
+def verified(path, stamp):
+    return sha256_file(path)
+
+def digest(path):
+    return verified(str(path), path.stat().st_mtime_ns)
+
+def state():
+    if not CNN.is_file():
+        return "absent"
+    try:
+        meta = json.loads(REPORT.read_text())
+        if POLICY.is_file() and meta.get("test_used_for_selection") is False and meta.get("classifier_sha256") == digest(CNN) and meta.get("selected_policy_sha256") == digest(POLICY):
+            return "full"
+    except (OSError, ValueError, TypeError):
+        pass
+    return "cnn"
+
+@lru_cache(maxsize=2)
+def engine(cnn_hash, policy_hash):
+    return InferenceService.from_paths(CNN, POLICY if policy_hash else None)
+
+@app.get("/api/status")
+def status():
+    return {"mode": state(), "classes": CLASSES}
+
+@app.get("/healthz")
+def health():
+    return {"status": "alive"}
+
+@app.post("/api/analyze")
+def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: float = Form(.6)):
+    if not 1 <= steps <= 10 or not 0 <= threshold <= 1:
+        raise HTTPException(422, "Invalid analysis settings")
+    try:
+        image = decode_image(file.file.read(MAX_BYTES + 1))
+    except (ValueError, OSError):
+        raise HTTPException(400, "Invalid image")
+    finally:
+        file.file.close()
+    with lock:
+        mode = state()
+        if mode == "absent":
+            raise HTTPException(503, "CNN checkpoint unavailable")
+        try:
+            result = engine(digest(CNN), digest(POLICY) if mode == "full" else None).analyze(image, max_steps=steps)
+        except (RuntimeError, ValueError, OSError):
+            raise HTTPException(503, "Inference unavailable")
+    return {"result": result, "width": image.width, "height": image.height, "reasons": flag_result(result, threshold)}
+
+dist = ROOT / "webapp/frontend/dist"
+if dist.is_dir():
+    app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")

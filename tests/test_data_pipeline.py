@@ -61,8 +61,8 @@ def test_manifest_removes_byte_identical_training_duplicates_and_keeps_official_
 def test_manifest_quarantines_train_only_hashes_with_conflicting_labels(tmp_path):
     classes = ["buildings", "forest", "glacier", "mountain", "sea", "street"]
     for index, name in enumerate(classes):
-        make_image(tmp_path / "seg_train" / name / "unique.jpg")
-        make_image(tmp_path / "seg_train" / name / "extra.jpg")
+        for index in range(6):
+            make_image(tmp_path / "seg_train" / name / f"unique_{index}.jpg")
         make_image(tmp_path / "seg_test" / name / "test.jpg")
 
     ambiguous = tmp_path / "seg_train" / "buildings" / "ambiguous.jpg"
@@ -81,8 +81,8 @@ def test_manifest_quarantines_train_only_hashes_with_conflicting_labels(tmp_path
 def test_manifest_preserves_official_test_and_excludes_conflicting_train_copy(tmp_path):
     classes = ["buildings", "forest", "glacier", "mountain", "sea", "street"]
     for index, name in enumerate(classes):
-        make_image(tmp_path / "seg_train" / name / "unique.jpg")
-        make_image(tmp_path / "seg_train" / name / "extra.jpg")
+        for index in range(6):
+            make_image(tmp_path / "seg_train" / name / f"unique_{index}.jpg")
         make_image(tmp_path / "seg_test" / name / "test.jpg")
 
     official = tmp_path / "seg_test" / "mountain" / "official.jpg"

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from functools import lru_cache
 from threading import Lock
-from fastapi import FastAPI, File, Form, UploadFile, HTTPException
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException, Header
 from fastapi.staticfiles import StaticFiles
 from src.scenefocus.inference import InferenceService, decode_image, flag_result, sha256_file, MAX_BYTES, CLASSES
 
@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CNN = Path(os.getenv("SCENEFOCUS_CNN", str(ROOT / "outputs/resnet18_best.pt")))
 POLICY = Path(os.getenv("SCENEFOCUS_POLICY", str(ROOT / "results/reinforce/seed42/best_reinforce_checkpoint.pt")))
 REPORT = Path(os.getenv("SCENEFOCUS_SELECTION", str(POLICY.parent / "validation_selection.json")))
+from src.scenefocus.history import HistoryStore, new_key, key_hash
+
+store = HistoryStore(os.environ['DATABASE_URL']) if os.getenv('DATABASE_URL') else None
 app = FastAPI(title="SceneFocus AI")
 lock = Lock()
 
@@ -39,16 +42,39 @@ def engine(cnn_hash, policy_hash):
 
 @app.get("/api/status")
 def status():
-    return {"mode": state(), "classes": CLASSES}
+    return {"mode": state(), "classes": CLASSES, "storage": "postgresql" if store else "session"}
 
 @app.get("/healthz")
 def health():
     return {"status": "alive"}
 
+@app.post("/api/workspaces")
+def workspace():
+    return {"key": new_key()}
+
+@app.get("/api/history")
+def history(x_workspace_key: str = Header(...)):
+    try:
+        key_hash(x_workspace_key)
+    except ValueError:
+        raise HTTPException(400, "Invalid workspace key")
+    if not store:
+        raise HTTPException(503, "Persistent storage not configured")
+    try:
+        store.initialize()
+        return {"records": store.recent(x_workspace_key)}
+    except Exception:
+        raise HTTPException(503, "Persistent storage unavailable")
+
 @app.post("/api/analyze")
-def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: float = Form(.6)):
+def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: float = Form(.6), x_workspace_key: str | None = Header(None)):
     if not 1 <= steps <= 10 or not 0 <= threshold <= 1:
         raise HTTPException(422, "Invalid analysis settings")
+    if x_workspace_key is not None:
+        try:
+            key_hash(x_workspace_key)
+        except ValueError:
+            raise HTTPException(400, "Invalid workspace key")
     try:
         image = decode_image(file.file.read(MAX_BYTES + 1))
     except (ValueError, OSError):
@@ -63,7 +89,16 @@ def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: floa
             result = engine(digest(CNN), digest(POLICY) if mode == "full" else None).analyze(image, max_steps=steps)
         except (RuntimeError, ValueError, OSError):
             raise HTTPException(503, "Inference unavailable")
-    return {"result": result, "width": image.width, "height": image.height, "reasons": flag_result(result, threshold)}
+    record = {"result": result, "width": image.width, "height": image.height, "reasons": flag_result(result, threshold)}
+    persisted = False
+    if store and x_workspace_key:
+        try:
+            store.initialize()
+            store.append(x_workspace_key, record)
+            persisted = True
+        except Exception:
+            pass
+    return {**record, "persisted": persisted}
 
 dist = ROOT / "webapp/frontend/dist"
 if dist.is_dir():

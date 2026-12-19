@@ -39,6 +39,28 @@ jobs:
           assert c.get('/api/science').status_code == 200
           assert c.post('/api/analyze', files={'file': ('bad.png', b'invalid', 'image/png')}, data={'steps': 11}).status_code == 422
           PY
+      - name: Verify inference saturation and recovery
+        run: |
+          python - <<'PY'
+          from io import BytesIO
+          from PIL import Image
+          from fastapi.testclient import TestClient
+          from webapp.api import app, inference_slots
+          image = BytesIO()
+          Image.new("RGB", (32, 32)).save(image, format="PNG")
+          c = TestClient(app)
+          assert inference_slots.acquire(blocking=False)
+          assert inference_slots.acquire(blocking=False)
+          try:
+              response = c.post("/api/analyze", files={"file": ("fixture.png", image.getvalue(), "image/png")})
+              assert response.status_code == 429
+              assert response.headers["Retry-After"] == "5"
+          finally:
+              inference_slots.release()
+              inference_slots.release()
+          for _ in range(3):
+              assert c.post("/api/analyze", files={"file": ("fixture.png", image.getvalue(), "image/png")}).status_code == 503
+          PY
       - name: Verify scientific artifact ingestion
         run: |
           python - <<'PY'

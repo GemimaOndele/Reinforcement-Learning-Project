@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
       - name: Select latest successful corrected V2 scientific run and download artifacts
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python - <<'PY'
           import json, os, subprocess
@@ -114,7 +114,7 @@ jobs:
           PY
       - name: Assemble and verify source + evidence ZIP
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           pwsh -File webapp/package-submission.ps1 -CodeRoot "$PWD" -ArtifactRoot "$ARTIFACT_ROOT" -Report "$PWD/delivery/Rapport_SceneFocus_AI.pdf" -Video "$PWD/delivery/demo/SceneFocus_AI_Demonstration.mp4" -OutputZip "$PWD/delivery/SceneFocus_AI_Submission.zip" -ScientificRunId "$SCIENTIFIC_RUN_ID"
       - uses: actions/upload-artifact@v4

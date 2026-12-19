@@ -42,6 +42,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
+      - name: Require scientific candidate branch
+        if: github.ref != 'refs/heads/integration-v2-exploration'
+        run: |
+          echo 'Select integration-v2-exploration for scientific execution.'
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:

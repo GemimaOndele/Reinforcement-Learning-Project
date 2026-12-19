@@ -179,3 +179,63 @@ jobs:
             try { & ./webapp/verify-release.ps1 -ArtifactRoot $empty } catch { $rejected = $true }
             if (!$rejected) { throw 'Empty artifact directory was accepted' }
           } finally { Remove-Item -LiteralPath $empty -Recurse -Force }
+
+      - name: Exercise complete submission packaging with synthetic fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Path $root | Out-Null
+          function Fixture($relative, $value) {
+            $p = Join-Path $root $relative
+            New-Item -ItemType Directory -Path (Split-Path $p) -Force | Out-Null
+            Set-Content -LiteralPath $p -Value $value
+          }
+          function JsonFixture($relative, $value) {
+            Fixture $relative ($value | ConvertTo-Json -Depth 10)
+          }
+          try {
+            Fixture 'v2-cnn-frozen/resnet18_best.pt' 'synthetic CNN'
+            Fixture 'v2-cnn-frozen/data_manifest.csv' 'synthetic manifest'
+            $cnn = (Get-FileHash (Join-Path $root 'v2-cnn-frozen/resnet18_best.pt')).Hash
+            $manifest = (Get-FileHash (Join-Path $root 'v2-cnn-frozen/data_manifest.csv')).Hash
+            foreach ($seed in 42,43,44) {
+              Fixture "v2-policy-seed-$seed/best_reinforce_checkpoint.pt" "synthetic policy $seed"
+              $policy = (Get-FileHash (Join-Path $root "v2-policy-seed-$seed/best_reinforce_checkpoint.pt")).Hash
+              JsonFixture "v2-policy-seed-$seed/validation_selection.json" @{seed=$seed;episodes=5000;exploration_v2=$true;test_used_for_selection=$false;classifier_sha256=$cnn;manifest_sha256=$manifest;selected_policy_sha256=$policy;selection_indices=@(1,2);full_validation=@{macro_f1=.8;accuracy=.8;mean_steps=2}}
+              JsonFixture "v2-r4-test-seed-$seed/r4_summary.json" @{meta=@{policy_seed=$seed;split='test';images=3000;classifier_sha256=$cnn;manifest_sha256=$manifest;policy_sha256=$policy}}
+              if ($seed -eq 42) {
+                JsonFixture 'v2-validation-freeze/frozen_selection.json' @{scope='validation-only-freeze';n_seeds=3;seeds=@(42,43,44);cnn_sha256=$cnn;manifest_sha256=$manifest;test_used_for_selection=$false;selected_seed=42;selected_policy_sha256=$policy}
+              }
+            }
+            JsonFixture 'v2-r4-multi-seed-summary/r4_multi_seed_summary.json' @{n_seeds=3;policy_seeds=@(42,43,44);split='test';images=3000;classifier_sha256=$cnn;manifest_sha256=$manifest;test_used_for_selection=$false}
+            Fixture 'fixture.pdf' '%PDF-synthetic'
+            Fixture 'fixture.mp4' '0000ftypsynthetic'
+            # Mock only the remote workflow metadata; all ZIP operations are real.
+            $env:FIXTURE_HEAD = git rev-parse HEAD
+            function global:gh {
+              $global:LASTEXITCODE = 0
+              @{conclusion='success';headBranch='integration-v2-exploration';workflowName='SceneFocus exploration v2';headSha=$env:FIXTURE_HEAD} | ConvertTo-Json
+            }
+            $zip = Join-Path $root 'fixture.zip'
+            & ./webapp/package-submission.ps1 -CodeRoot $PWD -ArtifactRoot $root -Report (Join-Path $root 'fixture.pdf') -Video (Join-Path $root 'fixture.mp4') -OutputZip $zip -ScientificRunId 1
+            $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+            try {
+              $entry = $archive.GetEntry('FILE_MANIFEST.json')
+              if (!$entry) { throw 'Missing inventory' }
+              $reader = [IO.StreamReader]::new($entry.Open())
+              try { $inventory = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+              foreach ($item in $inventory) {
+                $file = $archive.GetEntry($item.path)
+                if (!$file -or $file.Length -ne $item.bytes) { throw "Inventory mismatch: $($item.path)" }
+                $stream = $file.Open()
+                try {
+                  $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream))
+                  if ($hash -ne $item.sha256) { throw "Hash mismatch: $($item.path)" }
+                } finally { $stream.Dispose() }
+              }
+            } finally { $archive.Dispose() }
+          } finally {
+            Remove-Item Function:gh -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $root -Recurse -Force
+          }

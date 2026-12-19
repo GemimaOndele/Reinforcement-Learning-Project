@@ -1,0 +1,128 @@
+{
+  "dataset": "Intel Image Classification archive.zip",
+  "dataset_layout": "Kaggle version 2 nested seg_train/seg_train and seg_test/seg_test",
+  "audit_method": "SHA-256 of raw image file bytes",
+  "conflicting_hash_count": 13,
+  "test_train_conflicts": 3,
+  "train_only_conflicts": 10,
+  "policy": "Never infer a class label from a duplicate. Preserve official test rows, remove any conflicting training copy, and quarantine all training-only hashes with multiple labels. Stop if the official test itself contains conflicting labels.",
+  "conflicts": [
+    {
+      "sha256": "4f93f75b82d15e088b08ab1ba544de749e139437628d9b38b317e67c663abf4c",
+      "files": [
+        "seg_test/seg_test/buildings/20805.jpg",
+        "seg_train/seg_train/street/10408.jpg"
+      ],
+      "type": "test_train_conflict",
+      "action": "preserve_test_exclude_train"
+    },
+    {
+      "sha256": "f90543d3b4dcef4e278a047de7626fa3d5122abd7f3458e047887c553bb58d58",
+      "files": [
+        "seg_test/seg_test/glacier/21469.jpg",
+        "seg_train/seg_train/mountain/14341.jpg"
+      ],
+      "type": "test_train_conflict",
+      "action": "preserve_test_exclude_train"
+    },
+    {
+      "sha256": "1ef964e4f5290d17f34a66ee36b72e8ca53e01286dcc09dba7d10b591eb40a7a",
+      "files": [
+        "seg_test/seg_test/street/21170.jpg",
+        "seg_train/seg_train/buildings/4634.jpg"
+      ],
+      "type": "test_train_conflict",
+      "action": "preserve_test_exclude_train"
+    },
+    {
+      "sha256": "bc7d06d89f0cdd63f7bab9c4bd1dc9a0d6ea543c64e51b16a395e1657eea22ad",
+      "files": [
+        "seg_train/seg_train/buildings/4551.jpg",
+        "seg_train/seg_train/street/1495.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "08d8cd29e9b79273795a13092575d9b3435c000e7d4c1769f459d363ae5436e4",
+      "files": [
+        "seg_train/seg_train/buildings/5069.jpg",
+        "seg_train/seg_train/street/2764.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "9d7de1bd8ef0d88a880b0a9e550cf5ab5adae5b621c0affbe61fab621353d73f",
+      "files": [
+        "seg_train/seg_train/buildings/9769.jpg",
+        "seg_train/seg_train/street/7293.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "2b910be7ec5a40d59756d966c93e7d159d8e49918a6af3ddf1e406b5199e237b",
+      "files": [
+        "seg_train/seg_train/glacier/10234.jpg",
+        "seg_train/seg_train/mountain/7654.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "2702b4f323040bfd64caf52d56242cae54bf15bde9909f1d2c2d57c25f81c82e",
+      "files": [
+        "seg_train/seg_train/glacier/16044.jpg",
+        "seg_train/seg_train/mountain/17775.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "95cf645dcc5e71a7b76d72f8c3cd38aa78a5a78d17bad66d9bcc376ea5a68d47",
+      "files": [
+        "seg_train/seg_train/glacier/16827.jpg",
+        "seg_train/seg_train/mountain/15770.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "ec26362c10297d9f6f77bc1ab6d13c0b607f6041733d089539ba7c87dc242147",
+      "files": [
+        "seg_train/seg_train/glacier/19319.jpg",
+        "seg_train/seg_train/mountain/6518.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "9554e9a19a81fdb395d211435358b162de31c2b3acb020e6e863ae43f136a999",
+      "files": [
+        "seg_train/seg_train/glacier/8191.jpg",
+        "seg_train/seg_train/mountain/16696.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "8ff16db30c2e6742a953797dcfa43cad0e07fc420b0538b35f9043bc2e3179fc",
+      "files": [
+        "seg_train/seg_train/glacier/8608.jpg",
+        "seg_train/seg_train/mountain/19959.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    },
+    {
+      "sha256": "8abeea822034f73fc5c499b11e1f893ee0144e48055a5f46cc9bbac372fe2ce8",
+      "files": [
+        "seg_train/seg_train/mountain/7037.jpg",
+        "seg_train/seg_train/sea/6337.jpg"
+      ],
+      "type": "train_only_conflict",
+      "action": "exclude_all_ambiguous_train_copies"
+    }
+  ]
+}

@@ -34,6 +34,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Select latest successful corrected V2 scientific run and download artifacts
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          repo = "GemimaOndele/Reinforcement-Learning-Project"
+          pages = json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/actions/runs?per_page=100"],text=True))
+          runs = [run for page in pages for run in page["workflow_runs"]]
+          candidates = []
+          for run in runs:
+              if run.get("name") != "SceneFocus exploration v2" or run.get("head_branch") != "integration-v2-exploration" or run.get("status") != "completed" or run.get("conclusion") != "success":
+                  continue
+              if subprocess.run(["git","merge-base","--is-ancestor","3ebaf8e0fe0311999195bed8fab6b9d41b2619a9",run["head_sha"]],check=False).returncode == 0:
+                  if subprocess.run(["git","merge-base","--is-ancestor",run["head_sha"],"HEAD"],check=False).returncode == 0:
+                      candidates.append(run)
+          if not candidates:
+              raise SystemExit("No successful V2 run includes the corrected directional-exploration commit.")
+          run=max(candidates,key=lambda x:x["created_at"]); root=f"release-artifacts/{run['id']}"
+          os.makedirs(root,exist_ok=True); subprocess.run(["gh","run","download",str(run["id"]),"-R",repo,"-D",root],check=True)
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write(f"SCIENTIFIC_RUN_ID={run['id']}\\nSCIENTIFIC_RUN_SHA={run['head_sha']}\\nARTIFACT_ROOT={root}\\n")
+          print(f"Selected V2 run {run['id']} at {run['head_sha']}")
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -53,29 +77,6 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
-      - name: Select latest successful corrected V2 scientific run and download artifacts
-        env:
-          GH_TOKEN: \${{ github.token }}
-        run: |
-          python - <<'PY'
-          import json, os, subprocess
-          repo = "GemimaOndele/Reinforcement-Learning-Project"
-          runs = json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs?per_page=100"],text=True))["workflow_runs"]
-          candidates = []
-          for run in runs:
-              if run.get("name") != "SceneFocus exploration v2" or run.get("head_branch") != "integration-v2-exploration" or run.get("status") != "completed" or run.get("conclusion") != "success":
-                  continue
-              if subprocess.run(["git","merge-base","--is-ancestor","3ebaf8e0fe0311999195bed8fab6b9d41b2619a9",run["head_sha"]],check=False).returncode == 0:
-                  if subprocess.run(["git","merge-base","--is-ancestor",run["head_sha"],"HEAD"],check=False).returncode == 0:
-                      candidates.append(run)
-          if not candidates:
-              raise SystemExit("No successful V2 run includes the corrected directional-exploration commit.")
-          run=max(candidates,key=lambda x:x["created_at"]); root=f"release-artifacts/{run['id']}"
-          os.makedirs(root,exist_ok=True); subprocess.run(["gh","run","download",str(run["id"]),"-R",repo,"-D",root],check=True)
-          with open(os.environ["GITHUB_ENV"],"a") as f:
-              f.write(f"SCIENTIFIC_RUN_ID={run['id']}\\nSCIENTIFIC_RUN_SHA={run['head_sha']}\\nARTIFACT_ROOT={root}\\n")
-          print(f"Selected V2 run {run['id']} at {run['head_sha']}")
-          PY
       - name: Verify scientific provenance and diversity gate
         run: python webapp/release/verify_v2_release.py "$ARTIFACT_ROOT"
       - name: Configure exact frozen checkpoints

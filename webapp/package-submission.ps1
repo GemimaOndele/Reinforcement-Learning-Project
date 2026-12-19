@@ -26,6 +26,13 @@ try {
  $sha = git -C $CodeRoot rev-parse HEAD
  if ($LASTEXITCODE -ne 0) { throw 'Cannot identify code revision' }
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
+ $science = Join-Path $stage 'scientific-artifacts'
+ New-Item -ItemType Directory -Path $science | Out-Null
+ foreach ($name in @('v2-cnn-frozen','v2-policy-seed-42','v2-policy-seed-43','v2-policy-seed-44','v2-validation-freeze','v2-r4-test-seed-42','v2-r4-test-seed-43','v2-r4-test-seed-44','v2-r4-multi-seed-summary')) {
+   $source = Join-Path $ArtifactRoot $name
+   if (!(Test-Path -LiteralPath $source -PathType Container)) { throw "Missing artifact directory: $name" }
+   Copy-Item -LiteralPath $source -Destination $science -Recurse
+ }
  Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dest
  Get-FileHash -LiteralPath $dest -Algorithm SHA256
 } finally {

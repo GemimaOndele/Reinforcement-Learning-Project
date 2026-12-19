@@ -1,11 +1,11 @@
 """Build the French scientific PDF from verified V2 artifacts."""
-import argparse,json,statistics
+import argparse,json,statistics,subprocess,textwrap
 from pathlib import Path
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet,ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,PageBreak,Image,LongTable
+from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,PageBreak,Image,LongTable,Preformatted
 p=argparse.ArgumentParser()
 p.add_argument("--artifacts",type=Path,required=True); p.add_argument("--output",type=Path,required=True)
 p.add_argument("--screenshots",type=Path,required=True); p.add_argument("--run-id",required=True); p.add_argument("--source-sha",required=True); a=p.parse_args()
@@ -25,11 +25,12 @@ styles.add(ParagraphStyle(name="SFH",parent=styles["Heading1"],fontSize=16,textC
 styles.add(ParagraphStyle(name="SFBody",parent=styles["BodyText"],fontSize=9,leading=12.5,spaceAfter=6))
 styles.add(ParagraphStyle(name="SFSmall",parent=styles["BodyText"],fontSize=7.5,leading=9.5,spaceAfter=5))
 styles.add(ParagraphStyle(name="SFCell",parent=styles["BodyText"],fontSize=7,leading=8.5))
+styles.add(ParagraphStyle(name="SFCellHeader",parent=styles["SFCell"],textColor=colors.white,fontName="Helvetica-Bold"))
 story=[]
 def para(t,style="SFBody"): story.append(Paragraph(t,styles[style]))
 def head(t): para(escape(t),"SFH")
 def table(rows,widths):
- t=LongTable([[Paragraph(str(c),styles["SFCell"]) for c in r] for r in rows],colWidths=widths,repeatRows=1)
+ t=LongTable([[Paragraph(str(c),styles["SFCellHeader" if i==0 else "SFCell"]) for c in r] for i,r in enumerate(rows)],colWidths=widths,repeatRows=1)
  t.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#15324b")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.HexColor("#edf3f7"),colors.white]),("GRID",(0,0),(-1,-1),.25,colors.HexColor("#cad6df")),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
  story.extend([t,Spacer(1,8)])
 def figure(name,caption):
@@ -39,12 +40,13 @@ def figure(name,caption):
  with PIL.open(path) as im: w,h=im.size
  scale=min(485/w,205/h); story.append(Image(str(path),width=w*scale,height=h*scale)); para(escape(caption),"SFSmall")
 para("SCENEFOCUS AI","SFTitle"); para("Rapport scientifique V2 — CNN et sélection de régions par REINFORCE","SFSub")
+para("Équipe : Gémima Ondele (R1 et intégration), Yaye Aminata Diagne (R2), Elias Cremniter (R3), Omar Krarti (R4).")
 para(f"Run GitHub Actions {escape(a.run_id)} · Commit source {escape(a.source_sha)}")
 para("Généré à partir des artefacts vérifiés d'un même run ; les résultats V1 ne sont pas mélangés à la V2.")
 head("1. Objectif et protocole")
 para("Le projet évalue si une politique REINFORCE peut sélectionner des régions d'image qui améliorent la classification par rapport à un ResNet18 appliqué à l'image entière. Le dataset Intel Image Classification couvre buildings, forest, glacier, mountain, sea et street.")
 counts=selections[42]["split_counts"]
-table([["Partition","Images","Usage"],["Train",counts["train"],"Apprentissage"],["Validation",counts["validation"],"Sélection des checkpoints et gel du protocole"],["Test officiel",counts["test"],"Évaluation finale V2 uniquement"]],[90,65,345])
+table([["Partition","Images","Usage"],["Train",counts["train"],"Apprentissage"],["Validation",counts["validation"],"Sélection des checkpoints et gel du protocole"],["Test officiel",counts["test"],"Évaluation finale V2 uniquement"]],[90,65,310])
 para("Un CNN (seed 42) est partagé par trois entraînements REINFORCE indépendants (seeds 42, 43, 44), chacun sur 5 000 épisodes. Les checkpoints sont sélectionnés exclusivement sur validation ; le test officiel n'est pas utilisé pour la sélection V2. Les artefacts sont liés par SHA-256.")
 para(f"Seed retenue par le gel validation-only : <b>{freeze['selected_seed']}</b>. SHA-256 CNN : <font size='7'>{freeze['cnn_sha256']}</font>. SHA-256 manifeste : <font size='7'>{freeze['manifest_sha256']}</font>.")
 head("2. Environnement et contrôle de diversité")
@@ -56,16 +58,17 @@ para("Chaque politique doit produire au moins 5 % d'actions initiales directionn
 story.append(PageBreak())
 head("3. Résultats sur le test officiel — 3 000 images")
 para("Moyenne ± écart-type d'échantillon entre les trois seeds de politique (n = 3). Ce n'est pas un intervalle de confiance entre seeds. Le CNN et les images sont identiques pour les trois comparaisons.")
-rows=[["Condition","CNN accuracy","REINFORCE accuracy","Δ accuracy"]]
+rows=[["Condition","CNN accuracy","REINFORCE accuracy","Δ accuracy (points)"]]
 for c in conditions:
  f=[summaries[s]["conditions"][c]["methods"]["full_image"]["accuracy"] for s in (42,43,44)]
  r=[summaries[s]["conditions"][c]["methods"]["reinforce"]["accuracy"] for s in (42,43,44)]
- rows.append([escape(c),pct(f),pct(r),pct([b-x for x,b in zip(f,r)])])
+ rows.append([escape(c),pct(f),pct(r),f"{100*ms([b-x for x,b in zip(f,r)])[0]:+.2f} ± {100*ms([b-x for x,b in zip(f,r)])[1]:.2f}"])
 table(rows,[105,120,135,105])
 cf=[summaries[s]["conditions"]["clean"]["methods"]["full_image"] for s in (42,43,44)]
 cr=[summaries[s]["conditions"]["clean"]["methods"]["reinforce"] for s in (42,43,44)]
 para(f"Images propres : accuracy CNN {pct([x['accuracy'] for x in cf])} ; REINFORCE {pct([x['accuracy'] for x in cr])}. F1 macro CNN {pct([x['macro_f1'] for x in cf])} ; REINFORCE {pct([x['macro_f1'] for x in cr])}.")
 para(f"Latence CPU moyenne sur images propres : CNN {ms([x['mean_latency_ms'] for x in cf])[0]:.1f} ms ; REINFORCE {ms([x['mean_latency_ms'] for x in cr])[0]:.1f} ms. La latence dépend du matériel et du nombre d'appels CNN.")
+story.append(PageBreak())
 head("4. Robustesse")
 figure("03_robustesse.png","Comparaison sur les perturbations — seed 42, illustration ; le tableau multi-seeds fait foi.")
 figure("04_delta_reinforce_vs_cnn.png","Écart d'accuracy REINFORCE moins CNN selon la perturbation — seed 42.")
@@ -100,6 +103,22 @@ head("8. Code et traçabilité")
 para('Dépôt : <link href="https://github.com/GemimaOndele/Reinforcement-Learning-Project">GitHub Code</link> · <link href="https://github.com/users/GemimaOndele/projects/10">GitHub Projects #10</link>.')
 para(f'Exécution scientifique : <link href="https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/{escape(a.run_id)}">Actions {escape(a.run_id)}</link>.')
 para("Scripts principaux : scripts/train_classifier.py (ResNet18), scripts/run_reinforce_intel.py (REINFORCE), scripts/r4_evaluate.py (robustesse), src/environment/region_selection.py (Gymnasium), webapp/api.py (API), webapp/frontend/src/main.tsx (interface). Le code intégral et les empreintes sont fournis dans le ZIP.")
+story.append(PageBreak())
+head("Annexe — extraits du code source")
+para("Extraits authentiques des scripts : la version scientifique est lue depuis le commit du run ; l’API provient du code de livraison. Les fichiers complets sont dans le ZIP.")
+code_style=ParagraphStyle(name="SFCode",fontName="Courier",fontSize=7.5,leading=10,spaceAfter=12,backColor=colors.HexColor("#edf3f7"))
+def excerpt(path, marker, count, scientific=True):
+ source=subprocess.check_output(["git","show",f"{a.source_sha}:{path}"],text=True) if scientific else Path(path).read_text(encoding="utf-8")
+ lines=source.splitlines()
+ begin=next(i for i,line in enumerate(lines) if line.startswith(marker))
+ para(escape(f"{path} — lignes {begin+1} à {begin+count} (extrait)"),"SFSmall")
+ display=[]
+ for line in lines[begin:begin+count]:
+  display.extend(textwrap.wrap(line,width=100,replace_whitespace=False,drop_whitespace=False,subsequent_indent="    ") or [""])
+ story.append(Preformatted("\n".join(display),code_style))
+excerpt("src/environment/region_selection.py","class Action",7)
+excerpt("scripts/run_reinforce_intel.py","def validation_indices",11)
+excerpt("webapp/api.py",'@app.get("/readyz")',11,False)
 def footer(canvas,doc):
  canvas.saveState(); canvas.setStrokeColor(colors.HexColor("#c8d6df")); canvas.line(48,40,548,40)
  canvas.setFont("Helvetica",7.5); canvas.setFillColor(colors.HexColor("#43566a")); canvas.drawString(48,27,"SceneFocus AI · Rapport V2 · provenance SHA-256"); canvas.drawRightString(548,27,str(doc.page)); canvas.restoreState()

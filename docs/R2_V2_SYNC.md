@@ -46,7 +46,7 @@ Ne pas régénérer le manifeste avec 43 ou 44 pour les politiques : cela change
 
 Le CNN V2 est entraîné avec `RandomResizedCrop(224, scale=(0.25, 1.0), ratio=(0.75, 1.33))` et flip horizontal. L'option `--full-image-only` est une ablation et ne doit pas remplacer le checkpoint principal requis par le workflow V2.
 
-R3 commence en V2 avec une fenêtre initiale pleine (`initial_window_ratio=1.0`), utilise des masques d'actions géométriquement valides et compare les régions à la référence plein cadre. Les récompenses label-based restent réservées au train ; validation et test utilisent la confiance sans transmettre les labels à l'environnement.
+R3 commence en V2 avec une fenêtre initiale pleine (`initial_window_ratio=1.0`). Depuis cette observation plein cadre, les cinq actions non terminales doivent être réellement possibles : UP/DOWN/LEFT/RIGHT sélectionnent une première fenêtre de 75 % orientée vers le bord correspondant, tandis que SHRINK sélectionne le crop central. Les translations suivantes restent relatives à la fenêtre courante. Le masque interdit STOP avant la première sélection. Les récompenses label-based restent réservées au train ; validation et test utilisent la confiance sans transmettre les labels à l'environnement. `score_candidate` mesure la diversité des premières actions et des ROI finales ; la recette V2 échoue explicitement si la politique se réduit à une ROI fixe.
 
 ## Vérifications faites sur le candidat V2
 
@@ -82,3 +82,10 @@ python -m src.data.prepare_dataset --data-root /path/to/intel --output outputs/d
 ```
 
 Le dernier point doit être exécuté une seule fois pour créer le manifeste de l'expérience ; conserver ensuite ce fichier et son SHA-256 avec les artefacts.
+
+
+## Correctif de l'exploration initiale V2 — 19/12/2026
+
+L'audit des artefacts R4 seeds 42 et 44 a montré exactement la même séquence `shrink -> stop` sur les 3 000 images, avec des ROI finales identiques. Ce comportement correspondait à une limitation géométrique : depuis une fenêtre pleine, les quatre translations étaient rabattues sur les bords et seule l'action SHRINK était valide au premier pas.
+
+Le correctif rend les quatre actions directionnelles valides dès l'observation plein cadre, en initialisant une fenêtre de 75 % vers le haut, le bas, la gauche ou la droite. La validation complète impose désormais au moins trois ROI finales distinctes et au moins 5 % d'actions initiales directionnelles sur tout le split validation. Les anciens résultats V2 restent archivés comme diagnostic et ne doivent pas être présentés comme une politique de localisation validée.

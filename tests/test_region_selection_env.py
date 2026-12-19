@@ -476,3 +476,33 @@ def test_terminal_bonus_requires_improvement_over_full_image():
     assert terminated and not truncated
     assert info["best_score"] > info["baseline_score"]
     assert reward > -0.01
+
+
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        (Action.UP, (12, 0, 87, 60)),
+        (Action.DOWN, (12, 20, 87, 80)),
+        (Action.LEFT, (0, 10, 75, 70)),
+        (Action.RIGHT, (25, 10, 100, 70)),
+        (Action.SHRINK, (12, 10, 87, 70)),
+    ],
+)
+def test_full_frame_v2_first_action_selects_a_directional_region(action, expected):
+    image = np.zeros((80, 100, 3), dtype=np.uint8)
+    env = RegionSelectionEnv(
+        [image], FixedClassifier(), initial_window_ratio=1.0,
+        enforce_action_mask=True,
+    )
+    env.reset(seed=42)
+    assert env.action_mask().tolist() == [True, True, True, True, True, False]
+    _, _, terminated, truncated, info = env.step(int(action))
+    assert not terminated and not truncated
+    assert info["window_xyxy"] == expected
+
+
+def test_v2_stop_is_masked_on_first_step_even_when_enforced():
+    env = make_env(initial_window_ratio=1.0, enforce_action_mask=True)
+    env.reset(seed=42)
+    with pytest.raises(ValueError, match="Invalid action"):
+        env.step(int(Action.STOP))

@@ -68,7 +68,8 @@ def score_candidate(env, agent, rows, indices, seed, max_steps):
     if env.reward_mode != "confidence" or env.labels is not None:
         raise ValueError("Validation environment must be label-free")
     truth, predictions, lengths, stopped = [], [], [], []
-    first_stops, changed_rois = [], []
+    first_stops, changed_rois, first_actions, final_windows = [], [], [], []
+    action_names = tuple(getattr(env, "ACTION_NAMES", ("up", "down", "left", "right", "shrink", "stop")))
     for index in indices:
         obs, info = env.reset(seed=seed + index, options={"image_index": index})
         initial = info.get("window_xyxy")
@@ -91,14 +92,24 @@ def score_candidate(env, agent, rows, indices, seed, max_steps):
         lengths.append(steps)
         stopped.append(info.get("stop_reason", "agent_stop" if terminated else "max_steps") == "agent_stop")
         first_stops.append(first_action == 5)
+        first_actions.append(int(first_action))
+        final_windows.append(tuple(info["window_xyxy"]))
         if initial is not None:
             changed_rois.append(tuple(info["window_xyxy"]) != tuple(initial))
+    first_action_histogram = {
+        action_names[action]: first_actions.count(action) for action in range(len(action_names))
+    }
+    unique_final_roi_count = len(set(final_windows))
     return {"accuracy": float(accuracy_score(truth, predictions)),
             "macro_f1": float(f1_score(truth, predictions, labels=list(range(6)),
                                        average="macro", zero_division=0)),
             "mean_steps": float(np.mean(lengths)),
             "stop_episode_fraction": float(np.mean(stopped)),
             "first_stop_fraction": float(np.mean(first_stops)),
+            "directional_first_action_fraction": float(np.mean([action in (0, 1, 2, 3) for action in first_actions])),
+            "first_action_histogram": first_action_histogram,
+            "unique_final_roi_count": unique_final_roi_count,
+            "unique_final_roi_fraction": unique_final_roi_count / len(final_windows),
             "changed_final_roi_fraction": float(np.mean(changed_rois)) if changed_rois else None,
             "images": len(indices)}
 
@@ -256,6 +267,13 @@ def main():
                                list(range(len(splits["validation"]))), args.seed, args.max_steps)
     finally:
         validation.close()
+    if args.exploration_v2:
+        if full["directional_first_action_fraction"] < 0.05 or full["unique_final_roi_count"] < 3:
+            raise RuntimeError(
+                "V2 policy collapsed: expected image-dependent initial regions "
+                "on full validation (directional_first_action_fraction >= 0.05 "
+                "and at least 3 distinct final ROIs)."
+            )
     try:
         commit = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
     except (OSError, subprocess.SubprocessError):

@@ -32,6 +32,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         *,
         observation_size: int = 224,
         initial_window_ratio: float = 0.75,
+        initial_zoom_ratio: float = 0.75,
         min_window_ratio: float = 0.25,
         move_fraction: float = 0.20,
         max_steps: int = 10,
@@ -56,6 +57,8 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
             raise ValueError("max_steps must be a positive integer")
         if not 0 < min_window_ratio <= initial_window_ratio <= 1:
             raise ValueError("require 0 < min_window_ratio <= initial_window_ratio <= 1")
+        if not math.isfinite(initial_zoom_ratio) or not 0 < initial_zoom_ratio < 1:
+            raise ValueError("initial_zoom_ratio must be finite and in (0, 1)")
         if not 0 < move_fraction <= 1:
             raise ValueError("move_fraction must be in (0, 1]")
         if not math.isfinite(initial_window_ratio) or not math.isfinite(min_window_ratio):
@@ -93,6 +96,7 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         self.classifier = classifier
         self.observation_size = observation_size
         self.initial_window_ratio = initial_window_ratio
+        self.initial_zoom_ratio = initial_zoom_ratio
         self.min_window_ratio = min_window_ratio
         self.move_fraction = move_fraction
         self.max_steps = max_steps
@@ -243,6 +247,26 @@ class RegionSelectionEnv(gym.Env[np.ndarray, int]):
         h, w = self._current_image.shape[:2]
         x0, y0, x1, y1 = self._window
         ww, wh = x1 - x0, y1 - y0
+        # From a full-frame V2 observation, directional actions must be able
+        # to choose an initial region. Previously every translation was clipped
+        # to the full-frame boundary, leaving SHRINK as the only valid first
+        # action and forcing a centre-crop policy for every image.
+        full_frame = x0 == 0 and y0 == 0 and x1 == w and y1 == h
+        if self.initial_window_ratio == 1.0 and full_frame:
+            ww = max(int(np.ceil(w * self.min_window_ratio)), round(w * self.initial_zoom_ratio))
+            wh = max(int(np.ceil(h * self.min_window_ratio)), round(h * self.initial_zoom_ratio))
+            if action == Action.UP:
+                x0, y0 = (w - ww) // 2, 0
+            elif action == Action.DOWN:
+                x0, y0 = (w - ww) // 2, h - wh
+            elif action == Action.LEFT:
+                x0, y0 = 0, (h - wh) // 2
+            elif action == Action.RIGHT:
+                x0, y0 = w - ww, (h - wh) // 2
+            else:  # SHRINK selects the centred initial crop.
+                x0, y0 = (w - ww) // 2, (h - wh) // 2
+            self._window = (int(x0), int(y0), int(x0 + ww), int(y0 + wh))
+            return
         if action == Action.SHRINK:
             nw = max(int(np.ceil(w * self.min_window_ratio)), round(ww * 0.8))
             nh = max(int(np.ceil(h * self.min_window_ratio)), round(wh * 0.8))

@@ -13,6 +13,7 @@ with sync_playwright() as pw:
  context=browser.new_context(viewport={"width":1440,"height":1000},record_video_dir=str(raw),record_video_size={"width":1440,"height":1000},accept_downloads=True)
  page=context.new_page(); page.goto("http://127.0.0.1:8000",wait_until="networkidle",timeout=120000)
  expect(page.get_by_text("État moteur : CNN + REINFORCE",exact=True)).to_be_visible(timeout=180000)
+ page.screenshot(path=str(out/"01-dashboard.png"))
  page.wait_for_timeout(3500)
  page.get_by_role("button",name="Historique").click()
  expect(page.get_by_role("button",name="Créer un espace privé")).to_be_visible()
@@ -24,6 +25,7 @@ with sync_playwright() as pw:
  page.get_by_role("button",name="Analyser").click(timeout=30000)
  expect(page.get_by_text("Probabilités par classe",exact=True)).to_be_visible(timeout=180000)
  expect(page.get_by_text("Historique enregistré.",exact=True)).to_be_visible(timeout=30000)
+ page.screenshot(path=str(out/"02-analysis.png"))
  page.wait_for_timeout(2000)
  playback=page.get_by_role("button",name="Lecture",exact=True)
  if playback.is_visible():
@@ -37,6 +39,7 @@ with sync_playwright() as pw:
  expect(page.get_by_text("Historique privé",exact=True)).to_be_visible()
  with page.expect_download() as dl: page.get_by_role("link",name="Exporter CSV").click()
  dl.value.save_as(out/"demo-history.csv")
+ page.screenshot(path=str(out/"03-history.png"))
  page.wait_for_timeout(4000)
  page.get_by_role("button",name="Laboratoire").click()
  expect(page.get_by_text("Laboratoire scientifique R4",exact=True)).to_be_visible(timeout=30000)
@@ -47,6 +50,7 @@ with sync_playwright() as pw:
   expect(seed_select).to_have_value(f"seed_{seed}")
   expect(page.locator("tbody tr").first).to_be_visible()
   page.wait_for_timeout(1500)
+ page.screenshot(path=str(out/"04-science.png"))
  page.wait_for_timeout(6000)
  video=page.video; context.close(); raw_video=Path(video.path()); browser.close()
 mp4=out/"SceneFocus_AI_Demonstration.mp4"

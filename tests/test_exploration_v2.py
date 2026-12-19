@@ -20,7 +20,7 @@ def test_geometry_and_first_stop():
     env=make_env()
     _,info=env.reset(seed=42)
     assert info["window_xyxy"]==(0,0,100,60)
-    assert env.action_mask().tolist()==[False,False,False,False,True,False]
+    assert env.action_mask().tolist()==[True,True,True,True,True,False]
     with pytest.raises(ValueError,match="Invalid action"):
         env.step(5)
     _,_,terminated,truncated,info=env.step(4)
@@ -34,10 +34,11 @@ def test_mask_is_used_in_sampling_and_update(tmp_path):
     obs,_=env.reset(seed=43)
     mask=env.action_mask()
     probs=agent.action_distribution(obs,mask).probs.detach().cpu().numpy()[0]
-    assert np.all(probs[~mask]==0) and probs[4]==pytest.approx(1)
-    assert act_in_env(agent,obs,env,True)==4
+    assert np.all(probs[~mask]==0) and probs[mask].sum()==pytest.approx(1)
+    assert np.all(probs[mask]>0)
+    assert mask[act_in_env(agent,obs,env,True)]
     traj,_=collect_episode(env,agent,seed=43)
-    assert traj.actions[0]==4
+    assert mask[traj.actions[0]]
     assert all(m[a] for m,a in zip(traj.masks,traj.actions))
     assert np.isfinite(agent.update([traj]))
     f=tmp_path/"v2.pt";agent.save(f)

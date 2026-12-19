@@ -55,7 +55,7 @@ jobs:
           run=max(candidates,key=lambda x:x["created_at"]); root=f"release-artifacts/{run['id']}"
           os.makedirs(root,exist_ok=True); subprocess.run(["gh","run","download",str(run["id"]),"-R",repo,"-D",root],check=True)
           with open(os.environ["GITHUB_ENV"],"a") as f:
-              f.write(f"SCIENTIFIC_RUN_ID={run['id']}\\nSCIENTIFIC_RUN_SHA={run['head_sha']}\\nARTIFACT_ROOT={root}\\n")
+              f.write(f"SCIENTIFIC_RUN_ID={run['id']}\nSCIENTIFIC_RUN_SHA={run['head_sha']}\nARTIFACT_ROOT={root}\n")
           print(f"Selected V2 run {run['id']} at {run['head_sha']}")
           PY
       - name: Verify scientific provenance and diversity gate
@@ -126,5 +126,6 @@ jobs:
             delivery/demo/demo-analysis.json
             delivery/demo/demo-history.csv
             delivery/demo/video_provenance.json
+            delivery/demo/*.png
             delivery/SceneFocus_AI_Submission.zip
           retention-days: 30

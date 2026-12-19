@@ -32,11 +32,11 @@ def test_candidate_scoring_uses_labels_only_outside_env():
         labels = None
         def reset(self, seed=None, options=None):
             self.i = options["image_index"]
-            return np.zeros((224,224,3), dtype=np.uint8), {}
+            return np.zeros((224,224,3), dtype=np.uint8), {"window_xyxy": (0,0,224,224)}
         def step(self, action):
             assert action == 5
             return np.zeros((224,224,3), dtype=np.uint8), 0.0, True, False, {
-                "classifier_probabilities": np.eye(6)[self.i]}
+                "classifier_probabilities": np.eye(6)[self.i], "window_xyxy": (0,0,224,224)}
     class Agent:
         def act(self, obs, deterministic=False):
             assert deterministic and obs.dtype == np.uint8
@@ -44,6 +44,9 @@ def test_candidate_scoring_uses_labels_only_outside_env():
     rows = [{"label": c} for c in CLASSES]
     score = score_candidate(Env(), Agent(), rows, list(range(6)), 42, 2)
     assert score["macro_f1"] == 1 and score["mean_steps"] == 1
+    assert score["unique_final_roi_count"] == 1
+    assert score["directional_first_action_fraction"] == 0
+    assert score["first_stop_fraction"] == 1
     env = Env()
     env.labels = [0]
     with pytest.raises(ValueError, match="label-free"):

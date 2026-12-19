@@ -57,7 +57,12 @@ try {
  $archive = [IO.Compression.ZipFile]::OpenRead($dest)
  try {
    $names = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
-   foreach ($required in @('Rapport.pdf','Demonstration.mp4','CODE_COMMIT.txt','SCIENTIFIC_RUN.json','code/README.md','code/.github/workflows/exploration-v2.yml','code/webapp/api.py','scientific-artifacts/v2-validation-freeze/frozen_selection.json','scientific-artifacts/v2-r4-multi-seed-summary/r4_multi_seed_summary.json')) {
+   foreach ($seed in @(42,43,44)) {
+     foreach ($required in @("scientific-artifacts/v2-policy-seed-$seed/best_reinforce_checkpoint.pt","scientific-artifacts/v2-policy-seed-$seed/validation_selection.json","scientific-artifacts/v2-r4-test-seed-$seed/r4_summary.json")) {
+       if ($names -notcontains $required) { throw "ZIP missing $required" }
+     }
+   }
+   foreach ($required in @('Rapport.pdf','Demonstration.mp4','CODE_COMMIT.txt','SCIENTIFIC_RUN.json','code/README.md','code/.github/workflows/exploration-v2.yml','code/webapp/api.py','scientific-artifacts/v2-cnn-frozen/resnet18_best.pt','scientific-artifacts/v2-cnn-frozen/data_manifest.csv','scientific-artifacts/v2-validation-freeze/frozen_selection.json','scientific-artifacts/v2-r4-multi-seed-summary/r4_multi_seed_summary.json')) {
      if ($names -notcontains $required) { throw "ZIP missing $required" }
    }
  } finally { $archive.Dispose() }

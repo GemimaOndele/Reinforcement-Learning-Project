@@ -66,7 +66,8 @@ jobs:
               if run.get("name") != "SceneFocus exploration v2" or run.get("head_branch") != "integration-v2-exploration" or run.get("status") != "completed" or run.get("conclusion") != "success":
                   continue
               if subprocess.run(["git","merge-base","--is-ancestor","3ebaf8e0fe0311999195bed8fab6b9d41b2619a9",run["head_sha"]],check=False).returncode == 0:
-                  candidates.append(run)
+                  if subprocess.run(["git","merge-base","--is-ancestor",run["head_sha"],"HEAD"],check=False).returncode == 0:
+                      candidates.append(run)
           if not candidates:
               raise SystemExit("No successful V2 run includes the corrected directional-exploration commit.")
           run=max(candidates,key=lambda x:x["created_at"]); root=f"release-artifacts/{run['id']}"

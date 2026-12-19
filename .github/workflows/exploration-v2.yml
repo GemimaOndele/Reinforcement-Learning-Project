@@ -16,7 +16,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: scenefocus-exploration-v2
+  group: scenefocus-exploration-v2-corrected
   # A newer corrected experiment supersedes a stale long-running R4 evaluation.
   cancel-in-progress: true
 env:

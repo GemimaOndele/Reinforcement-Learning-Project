@@ -32,6 +32,8 @@ jobs:
       DATABASE_URL: postgresql://scenefocus:local_ci_only@localhost:5432/scenefocus
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

@@ -1,0 +1,33 @@
+param(
+ [Parameter(Mandatory=$true)][string]$CodeRoot,
+ [Parameter(Mandatory=$true)][string]$ArtifactRoot,
+ [Parameter(Mandatory=$true)][string]$Report,
+ [Parameter(Mandatory=$true)][string]$Video,
+ [Parameter(Mandatory=$true)][string]$OutputZip
+)
+$ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'verify-release.ps1') -ArtifactRoot $ArtifactRoot
+foreach ($p in @($Report,$Video)) {
+ if (!(Test-Path -LiteralPath $p -PathType Leaf) -or (Get-Item -LiteralPath $p).Length -eq 0) { throw "Missing or empty deliverable: $p" }
+}
+if ([IO.Path]::GetExtension($Report) -ne '.pdf' -or [IO.Path]::GetExtension($Video) -ne '.mp4') { throw 'Expected PDF report and MP4 video' }
+$dest = [IO.Path]::GetFullPath($OutputZip)
+if ([IO.Path]::GetExtension($dest) -ne '.zip' -or (Test-Path -LiteralPath $dest)) { throw 'Choose a new ZIP output path' }
+$stage = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+ $codeZip = Join-Path $stage 'code.zip'
+ git -C $CodeRoot archive --format=zip --output=$codeZip HEAD
+ if ($LASTEXITCODE -ne 0) { throw 'Git archive failed' }
+ Expand-Archive -LiteralPath $codeZip -DestinationPath (Join-Path $stage 'code')
+ Remove-Item -LiteralPath $codeZip
+ Copy-Item -LiteralPath $Report -Destination (Join-Path $stage 'Rapport.pdf')
+ Copy-Item -LiteralPath $Video -Destination (Join-Path $stage 'Demonstration.mp4')
+ $sha = git -C $CodeRoot rev-parse HEAD
+ if ($LASTEXITCODE -ne 0) { throw 'Cannot identify code revision' }
+ Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
+ Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dest
+ Get-FileHash -LiteralPath $dest -Algorithm SHA256
+} finally {
+ Remove-Item -LiteralPath $stage -Recurse -Force
+}

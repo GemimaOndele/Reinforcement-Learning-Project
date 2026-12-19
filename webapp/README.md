@@ -17,3 +17,24 @@ From repository root: docker build -f webapp/Dockerfile -t scenefocus-web .
 Mount verified artifacts read-only and set their paths via environment variables. Do not expose an unauthenticated public inference service without rate limits and resource controls.
 ## Acceptance
 Build frontend, check /healthz and /api/status, reject malformed images, run real CNN and RL inference, compare ROI coordinates against source images, restore private history using a recovery key, verify R4 schema against actual artifacts, test mobile layout and record demonstration. CI smoke tests alone do not certify these checks.
+
+## Retrieve the scientific release (Windows PowerShell)
+Use a **successful** V2 workflow run only. The run ID must be verified before downloading; never mix artifacts from different runs.
+```powershell
+$repo = "GemimaOndele/Reinforcement-Learning-Project"
+$run = Read-Host "Successful V2 workflow run ID"
+$info = gh run view $run -R $repo --json conclusion,headBranch,workflowName | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $info.conclusion -ne "success" -or $info.headBranch -ne "integration-v2-exploration" -or $info.workflowName -ne "SceneFocus exploration v2") { throw "Not a successful V2 scientific run" }
+$dest = Join-Path (Get-Location) "release-artifacts/$run"
+if (Test-Path $dest) { throw "Destination already exists; use a clean directory" }
+gh run download $run -R $repo -D $dest
+if ($LASTEXITCODE -ne 0) { throw "Artifact download failed" }
+$env:SCENEFOCUS_CNN = Join-Path $dest "v2-cnn-frozen/resnet18_best.pt"
+$env:SCENEFOCUS_POLICY = Join-Path $dest "v2-policy-seed-42/best_reinforce_checkpoint.pt"
+$env:SCENEFOCUS_SELECTION = Join-Path $dest "v2-policy-seed-42/validation_selection.json"
+$env:SCENEFOCUS_RESULTS = $dest
+foreach ($p in @($env:SCENEFOCUS_CNN,$env:SCENEFOCUS_POLICY,$env:SCENEFOCUS_SELECTION)) { if (!(Test-Path $p)) { throw "Missing artifact: $p" } }
+$m = Get-Content $env:SCENEFOCUS_SELECTION -Raw | ConvertFrom-Json
+if ($m.test_used_for_selection -ne $false -or (Get-FileHash $env:SCENEFOCUS_CNN -Algorithm SHA256).Hash -ne $m.classifier_sha256 -or (Get-FileHash $env:SCENEFOCUS_POLICY -Algorithm SHA256).Hash -ne $m.selected_policy_sha256) { throw "Checkpoint provenance verification failed" }
+```
+Seed 42 is the predeclared demonstration policy, not a policy selected on test accuracy. Keep all three seeds for the scientific report. After starting the API, verify /readyz and /api/status before recording the demo. Do not commit the downloaded release artifacts or workspace keys.

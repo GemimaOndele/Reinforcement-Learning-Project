@@ -58,6 +58,8 @@ jobs:
               f.write(f"SCIENTIFIC_RUN_ID={run['id']}\\nSCIENTIFIC_RUN_SHA={run['head_sha']}\\nARTIFACT_ROOT={root}\\n")
           print(f"Selected V2 run {run['id']} at {run['head_sha']}")
           PY
+      - name: Verify scientific provenance and diversity gate
+        run: python webapp/release/verify_v2_release.py "$ARTIFACT_ROOT"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -77,8 +79,6 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
-      - name: Verify scientific provenance and diversity gate
-        run: python webapp/release/verify_v2_release.py "$ARTIFACT_ROOT"
       - name: Configure exact frozen checkpoints
         run: |
           seed=$(python -c "import json; print(json.load(open('$ARTIFACT_ROOT/v2-validation-freeze/frozen_selection.json'))['selected_seed'])")

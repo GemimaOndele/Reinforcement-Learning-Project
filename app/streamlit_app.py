@@ -1,6 +1,7 @@
 """SceneFocus AI — web application (Streamlit)."""
 from __future__ import annotations
 import io
+import base64
 import json
 import os
 import sys
@@ -18,20 +19,14 @@ from src.scenefocus.inference import (CLASSES, InferenceService, decode_image,
 
 st.set_page_config(page_title="SceneFocus AI", page_icon="🔎", layout="wide")
 st.markdown("""<style>
-.stApp {background:#0b1524;color:#e3edf6}
-[data-testid="stSidebar"] {background:#132235}
-[data-testid="stMetric"] {background:#15263a;border:1px solid #26435a;border-radius:12px;padding:14px}
-h1,h2,h3 {letter-spacing:-.025em}
-.sf-head {padding:22px;border:1px solid #25465b;border-radius:14px;background:linear-gradient(110deg,#142c40,#102235)}
-.sf-head p {color:#b6c8d6;margin:0}
+.stApp {background:#f5f3ee;color:#29251f}
+[data-testid="stSidebar"] {background:#eee9df}
+[data-testid="stMetric"] {background:#fffdf8;border:1px solid #e1d9ca;border-radius:16px;padding:16px}
+h1,h2,h3 {letter-spacing:-.035em}
+.sf-head {padding:24px;border:1px solid #e1d9ca;border-radius:20px;background:linear-gradient(115deg,#fffdf8,#f0e2c7)}
+.sf-head p {color:#625747;margin:0}
+.sf-head small {color:#94600d;font-weight:700;letter-spacing:.13em}
 .block-container {padding-top:2rem;padding-bottom:2rem}
-.sf-head {padding:16px 22px}
-.sf-head h1 {font-size:clamp(1.7rem,3vw,2.4rem);margin:.35rem 0}
-[data-testid="stSidebar"] [role="radiogroup"] label {padding:6px 8px;border-radius:8px}
-[data-testid="stSidebar"] [role="radiogroup"] label:hover {background:#20384d}
-[data-testid="stMetricLabel"] {color:#b6c8d6}
-@media (max-width:640px) {.block-container{padding-top:1rem}.sf-head{padding:12px}}
-.sf-head small {color:#54d9c0;font-weight:700;letter-spacing:.13em}
 </style>""", unsafe_allow_html=True)
 
 CNN = Path(os.environ.get("SCENEFOCUS_CNN", str(ROOT / "outputs/resnet18_best.pt")))
@@ -102,6 +97,42 @@ def add_record(name, image, result, threshold, expected):
             st.warning("Sauvegarde distante indisponible : analyse conservée dans la session uniquement.")
     return reasons
 
+def trajectory_player(image, trajectory):
+    """Replay recorded windows without additional inference."""
+    from streamlit.components.v1 import html as component_html
+    preview = image.copy()
+    preview.thumbnail((960, 720))
+    buffer = io.BytesIO()
+    preview.convert("RGB").save(buffer, format="JPEG", quality=85)
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    frames = []
+    for item in trajectory:
+        x1, y1, x2, y2 = item["window_xyxy"]
+        frames.append({"box": [100*x1/image.width, 100*y1/image.height,
+                               100*(x2-x1)/image.width, 100*(y2-y1)/image.height],
+                       "action": str(item["action"])})
+    payload = json.dumps(frames, ensure_ascii=True).replace("<", "\\u003c")
+    component_html("""<style>
+    body{margin:0;font:14px system-ui;color:#30271c}
+    .panel{background:#fffdf8;border:1px solid #e1d9ca;border-radius:16px;padding:12px}
+    .stage{position:relative;width:100%;max-width:640px;margin:auto;overflow:hidden;border-radius:10px}
+    img{display:block;width:100%;height:280px;object-fit:fill}
+    #roi{position:absolute;box-sizing:border-box;border:3px solid #ffbd38;box-shadow:0 0 0 999px #17130b55;transition:all .35s ease}
+    .controls{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+    button{background:#352a20;color:white;border:0;border-radius:20px;padding:9px 18px;cursor:pointer}
+    input{flex:1;accent-color:#b77913}
+    @media(prefers-reduced-motion:reduce){#roi{transition:none}}
+    </style><div class="panel"><div class="stage"><img alt="Image analysée" src="data:image/jpeg;base64,""" + encoded + """"><div id="roi"></div></div>
+    <div class="controls"><button id="play">Lire</button><input id="seek" aria-label="Étape de trajectoire" type="range" min="0" value="0"><strong id="status" aria-live="polite"></strong></div></div>
+    <script>const frames=""" + payload + """;
+    const roi=document.getElementById('roi'),seek=document.getElementById('seek'),status=document.getElementById('status'),play=document.getElementById('play');
+    let i=0,t=null;seek.max=frames.length-1;
+    function draw(){const f=frames[i];['left','top','width','height'].forEach((k,j)=>roi.style[k]=f.box[j]+'%');seek.value=i;status.textContent=(i+1)+' / '+frames.length+' · '+f.action;}
+    function stop(){clearInterval(t);t=null;play.textContent='Lire';}
+    seek.oninput=()=>{stop();i=Number(seek.value);draw();};
+    play.onclick=()=>{if(t){stop();return;}if(i===frames.length-1)i=0;draw();play.textContent='Pause';t=setInterval(()=>{if(i>=frames.length-1){stop();return;}i++;draw();},750);};
+    draw();</script>""", height=370, scrolling=False)
+
 def show_result(image, result, reasons):
     first, second = st.columns(2)
     with first:
@@ -131,6 +162,7 @@ def show_result(image, result, reasons):
     st.bar_chart(pd.DataFrame(probs).reindex(CLASSES))
     if result["trajectory"]:
         st.subheader("Trajectoire de l'agent")
+        trajectory_player(image, result["trajectory"])
         index = st.select_slider("Étape visitée", options=list(range(len(result["trajectory"]))),
                                  value=len(result["trajectory"])-1)
         item = result["trajectory"][index]

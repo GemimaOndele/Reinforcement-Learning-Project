@@ -46,7 +46,7 @@ try {
  if ($DemoEvidence) {
    $evidence = Join-Path $stage 'demo-evidence'
    New-Item -ItemType Directory -Path $evidence | Out-Null
-   foreach ($name in @('01-dashboard.png','02-analysis.png','03-history.png','04-science.png','demo-analysis.json','demo-history.csv','video_provenance.json')) {
+   foreach ($name in @('01-dashboard.png','02-analysis.png','03-history.png','04-science.png','demo-analysis.json','demo-live-events.json','demo-history.csv','video_provenance.json')) {
      $source = Join-Path $DemoEvidence $name
      if (!(Test-Path -LiteralPath $source -PathType Leaf) -or (Get-Item -LiteralPath $source).Length -eq 0) { throw "Missing demo evidence: $name" }
      Copy-Item -LiteralPath $source -Destination $evidence

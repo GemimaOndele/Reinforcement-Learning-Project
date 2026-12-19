@@ -1,0 +1,42 @@
+"""Record the actual React/FastAPI app with a real Intel test image."""
+import csv,json,os,subprocess
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+root=Path(os.environ["ARTIFACT_ROOT"]).resolve(); data=Path(os.environ["INTEL_ROOT"]).resolve()
+with (root/"v2-cnn-frozen/data_manifest.csv").open(newline="",encoding="utf-8") as f:
+ row=next(x for x in csv.DictReader(f) if x["split"]=="test" and x["label"]=="forest")
+image=(data/row["filepath"]).resolve()
+if not image.is_file(): raise FileNotFoundError(image)
+out=Path("delivery/demo"); out.mkdir(parents=True,exist_ok=True); raw=out/"raw"; raw.mkdir(exist_ok=True)
+with sync_playwright() as pw:
+ browser=pw.chromium.launch()
+ context=browser.new_context(viewport={"width":1440,"height":1000},record_video_dir=str(raw),record_video_size={"width":1440,"height":1000},accept_downloads=True)
+ page=context.new_page(); page.goto("http://127.0.0.1:8000",wait_until="networkidle",timeout=120000)
+ expect(page.get_by_text("État moteur : CNN + REINFORCE",exact=True)).to_be_visible(timeout=180000)
+ page.get_by_role("button",name="Historique").click()
+ expect(page.get_by_role("button",name="Créer un espace privé")).to_be_visible()
+ page.get_by_role("button",name="Créer un espace privé").click()
+ expect(page.get_by_text("Clé de récupération privée",exact=True)).to_be_visible()
+ page.get_by_role("button",name="Analyse").click()
+ page.locator('input[type="file"]').set_input_files(str(image))
+ page.get_by_role("button",name="Analyser").click(timeout=30000)
+ expect(page.get_by_text("Probabilités par classe",exact=True)).to_be_visible(timeout=180000)
+ expect(page.get_by_text("Historique enregistré.",exact=True)).to_be_visible(timeout=30000)
+ with page.expect_download() as dl: page.get_by_role("link",name="Exporter JSON").click()
+ dl.value.save_as(out/"demo-analysis.json")
+ page.get_by_role("button",name="Historique").click()
+ expect(page.get_by_text("Historique privé",exact=True)).to_be_visible()
+ with page.expect_download() as dl: page.get_by_role("link",name="Exporter CSV").click()
+ dl.value.save_as(out/"demo-history.csv")
+ page.get_by_role("button",name="Laboratoire").click()
+ expect(page.get_by_text("Laboratoire scientifique R4",exact=True)).to_be_visible(timeout=30000)
+ expect(page.get_by_text("seed_42",exact=True)).to_be_visible(timeout=30000)
+ video=page.video; context.close(); raw_video=Path(video.path()); browser.close()
+mp4=out/"SceneFocus_AI_Demonstration.mp4"
+subprocess.run(["ffmpeg","-y","-i",str(raw_video),"-an","-c:v","libx264","-pix_fmt","yuv420p","-crf","23","-movflags","+faststart",str(mp4)],check=True)
+duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(mp4)],text=True))
+if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
+analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
+if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none"},indent=2),encoding="utf-8")
+print(f"Demo written: {mp4} ({duration:.1f}s)")

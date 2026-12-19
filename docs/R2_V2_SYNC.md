@@ -30,7 +30,7 @@ Fichier source : `src/data/prepare_dataset.py`.
 - Les splits sont `train`, `validation`, `test`.
 - Les contenus identiques sont dédupliqués avant la séparation ; les empreintes ne doivent pas se recouper entre les splits.
 - Audit du dataset Intel version 2 : 13 SHA-256 ont des labels contradictoires. Les 3 collisions train/test conservent le fichier du test officiel et excluent la copie train ; les 10 collisions train-only sont toutes exclues du train/validation. Aucun label n'est deviné. Une collision à labels multiples à l'intérieur du test officiel provoque un arrêt explicite.
-- La CI V2 du 11/12/2026 a échoué précisément sur une collision glacier/mountain (SHA-256 `95cf645d…`). Le correctif R2 est sur la branche `R2-data-classifier` et doit être repris dans `integration-v2-exploration` avant de relancer le workflow.
+- La CI V2 du 11/12/2026 avait échoué sur une collision glacier/mountain (SHA-256 `95cf645d…`). Le correctif de déduplication conservatrice est désormais repris dans `integration-v2-exploration` : il préserve le test officiel, exclut les copies train/test et met en quarantaine les hashes train-only ambigus. La validation complète du pipeline reste requise avant toute promotion.
 - Le test officiel est conservé et ne sert pas à sélectionner le CNN ou la politique.
 - Le manifeste V2 est généré une seule fois avec `--seed 42 --validation-fraction 0.2`, puis réutilisé sans modification par les trois entraînements de politique.
 

@@ -58,6 +58,8 @@ Au 19/12/2026, inspection des branches et fichiers GitHub :
 - Le workflow V2 construit un manifeste unique avec seed 42, entraîne un CNN partagé avec seed 42, puis lance REINFORCE sur les seeds 42, 43 et 44.
 - Le candidat V2 reste une PR draft ; ce contrôle de compatibilité n'est pas une approbation scientifique ni une validation de fusion.
 
+Le détail des 13 collisions relevées dans l'archive fournie est consigné dans [outputs/duplicate_label_audit.json](../outputs/duplicate_label_audit.json).
+
 ## Correctif du contrôle de doublons
 
 Le manifeste ne doit pas échouer pour les collisions de labels connues du dataset public. Le correctif applique une politique conservative : préserver le test officiel, retirer les doublons train/test contradictoires et mettre en quarantaine les contenus ambigus uniquement présents dans le train. Les tests couvrent les trois cas, y compris le cas où le test officiel lui-même est ambigu.

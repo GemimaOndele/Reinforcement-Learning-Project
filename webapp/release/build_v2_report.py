@@ -54,7 +54,13 @@ para("L'environnement Gymnasium observe une image RGB 224 × 224 et autorise UP,
 for s in (42,43,44):
  v=selections[s]["full_validation"]
  para(f"Seed {s} : accuracy validation {100*v['accuracy']:.2f} %, F1 macro {100*v['macro_f1']:.2f} %, étapes moyennes {v['mean_steps']:.2f}, premières actions directionnelles {100*v['directional_first_action_fraction']:.1f} %, ROI finales distinctes {v['unique_final_roi_count']}.","SFSmall")
-para("Chaque politique doit produire au moins 5 % d'actions initiales directionnelles et trois ROI finales distinctes sur validation. Le pipeline refuse une politique qui s'effondre sur une ROI fixe.")
+para("Chaque politique doit produire au moins 5 % d'actions initiales directionnelles et trois ROI finales distinctes sur validation. Ce seuil exclut certains cas dégénérés, mais ne prouve pas une exploration adaptative.")
+for s in (42,43,44):
+ v=selections[s]["full_validation"]; hist=v.get("first_action_histogram",{}); total=sum(hist.values())
+ if total:
+  dominant=max(hist,key=hist.get)
+  para(f"Seed {s} : première action dominante {escape(dominant)}, {100*hist[dominant]/total:.1f} % ; {sum(n>0 for n in hist.values())} action(s) initiale(s) distincte(s).", "SFSmall")
+para("Plusieurs coordonnées de ROI finales peuvent résulter des dimensions des images et non de décisions différentes. Une action initiale dominante doit être interprétée comme une limite, même lorsque le seuil de diversité est franchi.", "SFSmall")
 story.append(PageBreak())
 head("3. Résultats sur le test officiel — 3 000 images")
 para("Moyenne ± écart-type d'échantillon entre les trois seeds de politique (n = 3). Ce n'est pas un intervalle de confiance entre seeds. Le CNN et les images sont identiques pour les trois comparaisons.")

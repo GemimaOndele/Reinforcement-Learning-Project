@@ -100,6 +100,24 @@ def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: floa
             pass
     return {**record, "persisted": persisted}
 
+@app.get("/api/science")
+def science():
+    root = Path(os.getenv("SCENEFOCUS_RESULTS", str(ROOT / "results")))
+    runs = []
+    for path in sorted(root.glob("r4/seed_*/r4_summary.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            rows = []
+            for condition, metrics in data["conditions"].items():
+                for method, val in metrics["methods"].items():
+                    rows.append({"condition": condition, "method": method,
+                                 "accuracy": val["accuracy"], "macro_f1": val["macro_f1"],
+                                 "latency_ms": val["mean_latency_ms"]})
+            runs.append({"seed": path.parent.name, "rows": rows})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return {"runs": runs, "source": "offline R4 artifacts"}
+
 dist = ROOT / "webapp/frontend/dist"
 if dist.is_dir():
     app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")

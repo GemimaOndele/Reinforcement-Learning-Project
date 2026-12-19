@@ -29,7 +29,8 @@ try {
  if ($LASTEXITCODE -ne 0) { throw 'Code checkout does not contain the scientific source revision' }
  git -C $CodeRoot archive --format=zip --output=$codeZip $sha
  if ($LASTEXITCODE -ne 0) { throw 'Git archive failed' }
- Expand-Archive -LiteralPath $codeZip -DestinationPath (Join-Path $stage 'code')
+ Add-Type -AssemblyName System.IO.Compression.FileSystem
+ [IO.Compression.ZipFile]::ExtractToDirectory($codeZip, (Join-Path $stage 'code'))
  Remove-Item -LiteralPath $codeZip
  foreach ($signature in @(@{Path=$Report; Offset=0; Expected='%PDF-'},@{Path=$Video; Offset=4; Expected='ftyp'})) {
    $stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $signature.Path).Path)

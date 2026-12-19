@@ -3,9 +3,13 @@ param(
  [Parameter(Mandatory=$true)][string]$ArtifactRoot,
  [Parameter(Mandatory=$true)][string]$Report,
  [Parameter(Mandatory=$true)][string]$Video,
- [Parameter(Mandatory=$true)][string]$OutputZip
+ [Parameter(Mandatory=$true)][string]$OutputZip,
+ [Parameter(Mandatory=$true)][long]$ScientificRunId
 )
 $ErrorActionPreference = 'Stop'
+$repo = 'GemimaOndele/Reinforcement-Learning-Project'
+$run = gh run view $ScientificRunId -R $repo --json conclusion,headBranch,workflowName,headSha | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $run.conclusion -ne 'success' -or $run.headBranch -ne 'integration-v2-exploration' -or $run.workflowName -ne 'SceneFocus exploration v2') { throw 'Scientific workflow not successful' }
 & (Join-Path $PSScriptRoot 'verify-release.ps1') -ArtifactRoot $ArtifactRoot
 foreach ($p in @($Report,$Video)) {
  if (!(Test-Path -LiteralPath $p -PathType Leaf) -or (Get-Item -LiteralPath $p).Length -eq 0) { throw "Missing or empty deliverable: $p" }
@@ -16,6 +20,8 @@ if ([IO.Path]::GetExtension($dest) -ne '.zip' -or (Test-Path -LiteralPath $dest)
 $stage = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
+ $dirty = git -C $CodeRoot status --porcelain --untracked-files=no
+ if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Code checkout has uncommitted tracked changes' }
  $codeZip = Join-Path $stage 'code.zip'
  git -C $CodeRoot archive --format=zip --output=$codeZip HEAD
  if ($LASTEXITCODE -ne 0) { throw 'Git archive failed' }
@@ -26,6 +32,7 @@ try {
  $sha = git -C $CodeRoot rev-parse HEAD
  if ($LASTEXITCODE -ne 0) { throw 'Cannot identify code revision' }
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
+ $run | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'SCIENTIFIC_RUN.json') -Encoding UTF8
  $science = Join-Path $stage 'scientific-artifacts'
  New-Item -ItemType Directory -Path $science | Out-Null
  foreach ($name in @('v2-cnn-frozen','v2-policy-seed-42','v2-policy-seed-43','v2-policy-seed-44','v2-validation-freeze','v2-r4-test-seed-42','v2-r4-test-seed-43','v2-r4-test-seed-44','v2-r4-multi-seed-summary')) {

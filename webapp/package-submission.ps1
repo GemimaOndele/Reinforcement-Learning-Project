@@ -56,7 +56,7 @@ try {
  [IO.Compression.ZipFile]::CreateFromDirectory($stage, $dest, [IO.Compression.CompressionLevel]::Optimal, $false)
  $archive = [IO.Compression.ZipFile]::OpenRead($dest)
  try {
-   $names = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
+   $names = @($archive.Entries | ForEach-Object { $_.FullName.Replace([char]92,[char]47) })
    foreach ($seed in @(42,43,44)) {
      foreach ($required in @("scientific-artifacts/v2-policy-seed-$seed/best_reinforce_checkpoint.pt","scientific-artifacts/v2-policy-seed-$seed/validation_selection.json","scientific-artifacts/v2-r4-test-seed-$seed/r4_summary.json")) {
        if ($names -notcontains $required) { throw "ZIP missing $required" }

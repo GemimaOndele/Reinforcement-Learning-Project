@@ -1,0 +1,103 @@
+{
+  "dataset_source": "Intel Image Classification — archive.zip",
+  "archive_entries": 24335,
+  "splits": {
+    "seg_train": {
+      "total_images": 14034,
+      "class_counts": {
+        "buildings": 2191,
+        "forest": 2271,
+        "glacier": 2404,
+        "mountain": 2512,
+        "sea": 2274,
+        "street": 2382
+      },
+      "width_range": [
+        150,
+        150
+      ],
+      "height_range": [
+        76,
+        150
+      ],
+      "image_modes": {
+        "RGB": 14034
+      },
+      "unreadable_images": []
+    },
+    "seg_test": {
+      "total_images": 3000,
+      "class_counts": {
+        "buildings": 437,
+        "forest": 474,
+        "glacier": 553,
+        "mountain": 525,
+        "sea": 510,
+        "street": 501
+      },
+      "width_range": [
+        150,
+        150
+      ],
+      "height_range": [
+        72,
+        150
+      ],
+      "image_modes": {
+        "RGB": 3000
+      },
+      "unreadable_images": []
+    }
+  },
+  "seg_pred_images": 7301,
+  "notes": [
+    "seg_train contains 14,034 labeled images.",
+    "seg_test contains 3,000 labeled images and is preserved as the official test split.",
+    "seg_pred contains 7,301 unlabeled images and is not used for supervised training or test evaluation.",
+    "All 17,034 labeled images were checked and readable; all are RGB.",
+    "All images have width 150 pixels; image heights vary by split."
+  ],
+  "manifest_after_conflict_quarantine": {
+    "method": "SHA-256 exact-byte deduplication; preserve official test, exclude train copies that collide with test, quarantine train-only hashes with conflicting labels; stratified split 80/20, random_state=42",
+    "raw_train_images": 14034,
+    "official_test_images": 3000,
+    "conflicting_hashes_total": 13,
+    "test_train_conflicts": 3,
+    "train_only_conflicts": 10,
+    "training_images_excluded_for_test_collisions": 3,
+    "training_hashes_quarantined_for_conflicting_train_labels": 10,
+    "unique_train_pool_after_cleaning": 14006,
+    "split_counts": {
+      "train": 11204,
+      "validation": 2802,
+      "test": 3000
+    },
+    "class_counts_after_cleaning": {
+      "train": {
+        "buildings": 1750,
+        "forest": 1815,
+        "glacier": 1918,
+        "mountain": 2003,
+        "sea": 1817,
+        "street": 1901
+      },
+      "validation": {
+        "buildings": 437,
+        "forest": 454,
+        "glacier": 480,
+        "mountain": 501,
+        "sea": 455,
+        "street": 475
+      },
+      "test": {
+        "buildings": 437,
+        "forest": 474,
+        "glacier": 553,
+        "mountain": 525,
+        "sea": 510,
+        "street": 501
+      }
+    },
+    "note": "Counts are derived from the supplied archive.zip using the exact SHA-256 exclusion policy now implemented in src/data/prepare_dataset.py. The V2 workflow should regenerate the CSV and confirm these counts before training."
+  }
+}

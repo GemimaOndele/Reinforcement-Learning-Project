@@ -19,7 +19,7 @@ foreach ($seed in 42,43,44) {
     if ($selection.test_used_for_selection -isnot [bool] -or $selection.test_used_for_selection -ne $false -or $selection.classifier_sha256 -ne $cnnHash -or $selection.selected_policy_sha256 -ne (Get-FileHash $policy -Algorithm SHA256).Hash) { throw "Invalid policy provenance: $seed" }
     if ($selection.seed -ne $seed -or $selection.episodes -ne 5000 -or $selection.exploration_v2 -ne $true -or $selection.manifest_sha256 -ne $manifestHash) { throw "Invalid training metadata: $seed" }
     if ($seed -eq $freeze.selected_seed -and $freeze.selected_policy_sha256 -ne (Get-FileHash $policy -Algorithm SHA256).Hash) { throw 'Frozen policy hash mismatch' }
-    if (@($selection.selection_indices).Count -eq 0 -or $null -eq $selection.full_validation.macro_f1 -or $null -eq $selection.full_validation.accuracy -or $null -eq $selection.full_validation.mean_steps) { throw "Missing validation evidence: $seed" }
+    if ($null -eq $selection.selection_indices -or @($selection.selection_indices).Count -eq 0 -or $null -eq $selection.full_validation.macro_f1 -or $null -eq $selection.full_validation.accuracy -or $null -eq $selection.full_validation.mean_steps) { throw "Missing validation evidence: $seed" }
     $reports += $selection
     $r4 = Get-Content (Require-File "v2-r4-test-seed-$seed/r4_summary.json") -Raw | ConvertFrom-Json
     if ($r4.meta.policy_seed -ne $seed -or $r4.meta.split -ne 'test' -or $r4.meta.images -ne 3000 -or $r4.meta.classifier_sha256 -ne $cnnHash -or $r4.meta.manifest_sha256 -ne $manifestHash -or $r4.meta.policy_sha256 -ne (Get-FileHash $policy -Algorithm SHA256).Hash) { throw "Invalid R4 provenance: $seed" }

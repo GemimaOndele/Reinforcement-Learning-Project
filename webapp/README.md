@@ -48,3 +48,14 @@ For a separate candidate deployment use the repository root as Docker build cont
 
 ## Trained-model CI evidence
 Run [50534209929](https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/50534209929) passed all five jobs (web, container, persistence, release-scripts, trained-inference) at commit `9acb9ec986549267c62332bee6c7e10d6ab14527`. The trained-inference job verifies frozen checkpoint hashes and executes the actual CNN and validation-selected policy through FastAPI on a synthetic image. This is functional evidence, not a test-set accuracy result or a public deployment acceptance. The scientific source run is `50508793774`; final release still requires its successful completion and aggregate verification.
+
+## Repeat trained-model acceptance
+The web workflow accepts an optional `scientific_run_id` on manual dispatch. Ordinary pushes run software checks without relying on expiring scientific artifacts. To repeat real checkpoint inference after the scientific run completes, use:
+```powershell
+$run = Read-Host 'Scientific run ID'
+gh workflow run scenefocus-web.yml -R GemimaOndele/Reinforcement-Learning-Project --ref integration-v2-exploration -f "scientific_run_id=$run"
+```
+Check the trained-inference job separately; a skipped job is not evidence of trained-model acceptance.
+
+## GPU fallback policy
+Keep the active CPU evaluation running. For future R4 retries, Kaggle or Colab GPU may be used with the same frozen CNN, policy, manifest, official test split, perturbation seeds and evaluation arguments. Record the source commit, checkpoint hashes, device and library versions. Compare a small CPU/GPU parity sample before full evaluation; report latency separately by device. Do not select policies using test metrics. GCP GPU provisioning requires verified quota and explicit cost approval; no paid resources are assumed. Keep external results separate from the original Actions run until provenance and completeness are verified.

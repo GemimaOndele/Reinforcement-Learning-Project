@@ -54,7 +54,19 @@ jobs:
         run: |
           docker run -d --name scenefocus-ci -p 127.0.0.1:8000:8000 scenefocus-web:ci
           trap 'docker logs scenefocus-ci; docker rm -f scenefocus-ci' EXIT
-          curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:8000/healthz
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl --silent --show-error --fail --max-time 3 http://127.0.0.1:8000/healthz; then
+              ready=1
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' scenefocus-ci)" != true ]; then
+              echo "Container exited before startup"
+              exit 1
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
           curl --fail http://127.0.0.1:8000/
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/readyz)" = 503
           test "$(docker exec scenefocus-ci id -u)" != 0

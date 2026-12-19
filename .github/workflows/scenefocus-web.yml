@@ -135,3 +135,25 @@ jobs:
           assert c.get('/api/history', headers={'X-Workspace-Key': b}).json()['records'] == []
           assert c.get('/api/history', headers={'X-Workspace-Key': a}).json()['records'][0]['fixture'] == 'synthetic persistence test'
           PY
+  release-scripts:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell release scripts and verify missing artifacts are rejected
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($script in @('webapp/package-submission.ps1','webapp/verify-release.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+          }
+          $empty = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Path $empty | Out-Null
+          try {
+            $rejected = $false
+            try { & ./webapp/verify-release.ps1 -ArtifactRoot $empty } catch { $rejected = $true }
+            if (!$rejected) { throw 'Empty artifact directory was accepted' }
+          } finally { Remove-Item -LiteralPath $empty -Recurse -Force }

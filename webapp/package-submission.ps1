@@ -31,6 +31,14 @@ try {
  if ($LASTEXITCODE -ne 0) { throw 'Git archive failed' }
  Expand-Archive -LiteralPath $codeZip -DestinationPath (Join-Path $stage 'code')
  Remove-Item -LiteralPath $codeZip
+ foreach ($signature in @(@{Path=$Report; Offset=0; Expected='%PDF-'},@{Path=$Video; Offset=4; Expected='ftyp'})) {
+   $stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $signature.Path).Path)
+   try {
+     $stream.Position = $signature.Offset
+     $bytes = [byte[]]::new($signature.Expected.Length)
+     if ($stream.Read($bytes,0,$bytes.Length) -ne $bytes.Length -or [Text.Encoding]::ASCII.GetString($bytes) -ne $signature.Expected) { throw "Invalid deliverable signature: $($signature.Path)" }
+   } finally { $stream.Dispose() }
+ }
  Copy-Item -LiteralPath $Report -Destination (Join-Path $stage 'Rapport.pdf')
  Copy-Item -LiteralPath $Video -Destination (Join-Path $stage 'Demonstration.mp4')
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha

@@ -29,6 +29,7 @@ $dest = Join-Path (Get-Location) "release-artifacts/$run"
 if (Test-Path $dest) { throw "Destination already exists; use a clean directory" }
 gh run download $run -R $repo -D $dest
 if ($LASTEXITCODE -ne 0) { throw "Artifact download failed" }
+& "$PWD/webapp/verify-release.ps1" -ArtifactRoot $dest
 $env:SCENEFOCUS_CNN = Join-Path $dest "v2-cnn-frozen/resnet18_best.pt"
 $env:SCENEFOCUS_POLICY = Join-Path $dest "v2-policy-seed-42/best_reinforce_checkpoint.pt"
 $env:SCENEFOCUS_SELECTION = Join-Path $dest "v2-policy-seed-42/validation_selection.json"

@@ -53,6 +53,10 @@ try {
    if (!(Test-Path -LiteralPath $source -PathType Container)) { throw "Missing artifact directory: $name" }
    Copy-Item -LiteralPath $source -Destination $science -Recurse
  }
+ $inventory = @(Get-ChildItem -LiteralPath $stage -File -Recurse -Force | Sort-Object FullName | ForEach-Object {
+   [pscustomobject]@{ path = $_.FullName.Substring($stage.Length + 1).Replace([char]92,[char]47); bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+ })
+ ConvertTo-Json -InputObject $inventory -Depth 3 | Set-Content -LiteralPath (Join-Path $stage 'FILE_MANIFEST.json') -Encoding UTF8
  Add-Type -AssemblyName System.IO.Compression.FileSystem
  [IO.Compression.ZipFile]::CreateFromDirectory($stage, $dest, [IO.Compression.CompressionLevel]::Optimal, $false)
  $archive = [IO.Compression.ZipFile]::OpenRead($dest)
@@ -63,7 +67,7 @@ try {
        if ($names -notcontains $required) { throw "ZIP missing $required" }
      }
    }
-   foreach ($required in @('Rapport.pdf','Demonstration.mp4','CODE_COMMIT.txt','SCIENTIFIC_RUN.json','code/README.md','code/.github/workflows/exploration-v2.yml','code/webapp/api.py','scientific-artifacts/v2-cnn-frozen/resnet18_best.pt','scientific-artifacts/v2-cnn-frozen/data_manifest.csv','scientific-artifacts/v2-validation-freeze/frozen_selection.json','scientific-artifacts/v2-r4-multi-seed-summary/r4_multi_seed_summary.json')) {
+   foreach ($required in @('FILE_MANIFEST.json','Rapport.pdf','Demonstration.mp4','CODE_COMMIT.txt','SCIENTIFIC_RUN.json','code/README.md','code/.github/workflows/exploration-v2.yml','code/webapp/api.py','scientific-artifacts/v2-cnn-frozen/resnet18_best.pt','scientific-artifacts/v2-cnn-frozen/data_manifest.csv','scientific-artifacts/v2-validation-freeze/frozen_selection.json','scientific-artifacts/v2-r4-multi-seed-summary/r4_multi_seed_summary.json')) {
      if ($names -notcontains $required) { throw "ZIP missing $required" }
    }
  } finally { $archive.Dispose() }

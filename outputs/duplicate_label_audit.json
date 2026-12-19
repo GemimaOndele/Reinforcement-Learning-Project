@@ -71,7 +71,7 @@
       "action": "exclude_all_ambiguous_train_copies"
     },
     {
-      "sha256": "2702b4f323040bfd64caf52d56242cae54bf15bde9909f1d2c2d57c25f81c82e",
+      "sha256": "2702b4f323040bfd64caf52d56242cae54bf15bde9909f1d2cda57c25f81c82e",
       "files": [
         "seg_train/seg_train/glacier/16044.jpg",
         "seg_train/seg_train/mountain/17775.jpg"

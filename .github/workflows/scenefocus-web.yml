@@ -4,6 +4,11 @@ on:
     branches: [integration-v2-exploration]
     paths: ['webapp/**', '.github/workflows/scenefocus-web.yml']
   workflow_dispatch:
+    inputs:
+      scientific_run_id:
+        description: 'Scientific Actions run ID containing trained checkpoints (optional)'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -246,6 +251,7 @@ jobs:
           }
 
   trained-inference:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.scientific_run_id != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -259,7 +265,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 50508793774
+          run-id: ${{ inputs.scientific_run_id }}
           pattern: v2-*
           path: trained-artifacts
       - run: |

@@ -29,6 +29,8 @@ Fichier source : `src/data/prepare_dataset.py`.
 - Les chemins sont relatifs à la racine du dataset.
 - Les splits sont `train`, `validation`, `test`.
 - Les contenus identiques sont dédupliqués avant la séparation ; les empreintes ne doivent pas se recouper entre les splits.
+- Audit du dataset Intel version 2 : 13 SHA-256 ont des labels contradictoires. Les 3 collisions train/test conservent le fichier du test officiel et excluent la copie train ; les 10 collisions train-only sont toutes exclues du train/validation. Aucun label n'est deviné. Une collision à labels multiples à l'intérieur du test officiel provoque un arrêt explicite.
+- La CI V2 du 11/12/2026 a échoué précisément sur une collision glacier/mountain (SHA-256 `95cf645d…`). Le correctif R2 est sur la branche `R2-data-classifier` et doit être repris dans `integration-v2-exploration` avant de relancer le workflow.
 - Le test officiel est conservé et ne sert pas à sélectionner le CNN ou la politique.
 - Le manifeste V2 est généré une seule fois avec `--seed 42 --validation-fraction 0.2`, puis réutilisé sans modification par les trois entraînements de politique.
 
@@ -55,6 +57,10 @@ Au 19/12/2026, inspection des branches et fichiers GitHub :
 - La factory R3 lit bien `filepath/label/split`, vérifie l'ordre des classes du checkpoint et retire les labels de validation/test.
 - Le workflow V2 construit un manifeste unique avec seed 42, entraîne un CNN partagé avec seed 42, puis lance REINFORCE sur les seeds 42, 43 et 44.
 - Le candidat V2 reste une PR draft ; ce contrôle de compatibilité n'est pas une approbation scientifique ni une validation de fusion.
+
+## Correctif du contrôle de doublons
+
+Le manifeste ne doit pas échouer pour les collisions de labels connues du dataset public. Le correctif applique une politique conservative : préserver le test officiel, retirer les doublons train/test contradictoires et mettre en quarantaine les contenus ambigus uniquement présents dans le train. Les tests couvrent les trois cas, y compris le cas où le test officiel lui-même est ambigu.
 
 ## Recette R2 avant promotion
 

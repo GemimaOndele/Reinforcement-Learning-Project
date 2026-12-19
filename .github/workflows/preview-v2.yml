@@ -1,4 +1,4 @@
-name: SceneFocus real app preview (initial models)
+name: SceneFocus live studio preview (initial models)
 on:
   push:
     branches: [integration-v2-exploration]
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SceneFocus-V2-preview-initial-run-50508793774
+          name: SceneFocus-live-studio-preview-initial-run-50508793774
           path: |
             delivery/demo/*.png
             delivery/demo/*.mp4

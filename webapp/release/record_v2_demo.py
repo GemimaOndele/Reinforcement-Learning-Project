@@ -22,9 +22,18 @@ with sync_playwright() as pw:
  page.wait_for_timeout(2500)
  page.get_by_role("button",name="Analyse").click()
  page.locator('input[type="file"]').set_input_files(str(image))
- page.get_by_role("button",name="Analyser").click(timeout=30000)
+ with page.expect_response(lambda response: response.url.endswith("/api/analyze/live") and response.request.method=="POST", timeout=180000) as stream_response:
+  page.get_by_role("button",name="Analyser").click(timeout=30000)
+ response=stream_response.value
+ assert response.ok, f"Live inference failed: {response.status}"
  expect(page.get_by_text("Probabilités par classe",exact=True)).to_be_visible(timeout=180000)
  expect(page.get_by_text("Historique enregistré.",exact=True)).to_be_visible(timeout=30000)
+ event_rows=[json.loads(line) for line in response.text().splitlines() if line.strip()]
+ assert event_rows[0]["type"]=="started" and event_rows[-1]["type"]=="complete"
+ live_frames=[event["frame"] for event in event_rows if event["type"]=="frame"]
+ assert live_frames and live_frames==event_rows[-1]["analysis"]["result"]["trajectory"]
+ expect(page.locator(".timeline li")).to_have_count(len(live_frames))
+ (out/"demo-live-events.json").write_text(json.dumps(event_rows,indent=2),encoding="utf-8")
  page.screenshot(path=str(out/"02-analysis.png"))
  page.wait_for_timeout(2000)
  playback=page.get_by_role("button",name="Lecture",exact=True)
@@ -59,5 +68,5 @@ duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","
 if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
 analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
 if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
-(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none"},indent=2),encoding="utf-8")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames)},indent=2),encoding="utf-8")
 print(f"Demo written: {mp4} ({duration:.1f}s)")

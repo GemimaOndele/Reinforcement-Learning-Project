@@ -42,3 +42,22 @@ La grande majorité des images a une hauteur de 150 pixels ; quelques images son
 - Les images de `seg_pred` ne sont pas utilisées, car elles ne possèdent pas de labels.
 
 Le rapport structuré complet est disponible dans `outputs/eda_report.json`.
+
+
+## Nettoyage des doublons ambigus et effectifs du manifeste
+
+L'audit SHA-256 de l'archive fournie a relevé **13 contenus identiques rangés sous des labels différents** : 3 collisions entre train et test officiel, et 10 collisions internes au train. Aucun label n'est choisi automatiquement.
+
+- Pour les 3 collisions train/test, l'image officielle du test est conservée et la copie train est exclue.
+- Pour les 10 collisions internes au train, toutes les copies ambiguës sont exclues du pool train/validation.
+- Le pipeline s'arrête si le test officiel contient lui-même le même contenu sous plusieurs labels.
+
+Après ce nettoyage, le pool train unique contient **14 006 images**. Avec une séparation stratifiée 80/20 et `random_state=42`, les effectifs attendus sont :
+
+| Split | Images | buildings | forest | glacier | mountain | sea | street |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Train | 11 204 | 1 750 | 1 815 | 1 918 | 2 003 | 1 817 | 1 901 |
+| Validation | 2 802 | 437 | 454 | 480 | 501 | 455 | 475 |
+| Test officiel | 3 000 | 437 | 474 | 553 | 525 | 510 | 501 |
+
+Ces effectifs sont calculés depuis l'archive fournie avec la politique de nettoyage documentée. Le workflow V2 doit régénérer le CSV et confirmer ces valeurs avant l'entraînement. Le détail des collisions est dans `outputs/duplicate_label_audit.json` et les statistiques dans `outputs/eda_report.json`.

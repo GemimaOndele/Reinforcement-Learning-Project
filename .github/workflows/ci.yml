@@ -17,13 +17,10 @@ jobs:
           test -f README.md
           test -f docs/INTERFACES.md
           python -m compileall -q .
-      - name: Run tests when available
+      - name: Install test dependencies
         run: |
-          if [ -d tests ] && find tests -name 'test_*.py' | grep -q .; then
-            # Unit tests exercise the environment with a fake classifier;
-            # install only their runtime dependencies instead of the full ML/UI stack.
-            python -m pip install gymnasium numpy pillow matplotlib pytest
-            python -m pytest -q
-          else
-            echo "No automated tests yet — initialization only."
-          fi
+          python -m pip install --upgrade pip
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install gymnasium numpy pillow matplotlib pytest
+      - name: Run test suite
+        run: python -m pytest -q

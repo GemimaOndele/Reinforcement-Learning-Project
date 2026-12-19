@@ -91,15 +91,16 @@ def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: floa
             key_hash(x_workspace_key)
         except ValueError:
             raise HTTPException(400, "Invalid workspace key")
-    try:
-        image = decode_image(file.file.read(MAX_BYTES + 1))
-    except (ValueError, OSError, Image.DecompressionBombError):
-        raise HTTPException(400, "Invalid image")
-    finally:
-        file.file.close()
     if not inference_slots.acquire(blocking=False):
+        file.file.close()
         raise HTTPException(429, "Inference busy; retry later", headers={"Retry-After": "5"})
     try:
+        try:
+            image = decode_image(file.file.read(MAX_BYTES + 1))
+        except (ValueError, OSError, Image.DecompressionBombError):
+            raise HTTPException(400, "Invalid image")
+        finally:
+            file.file.close()
         with lock:
             mode = state()
             if mode == "absent":

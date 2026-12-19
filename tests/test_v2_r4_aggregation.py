@@ -7,9 +7,9 @@ from pathlib import Path
 def test_v2_r4_aggregator_combines_policy_seeds_and_keeps_shared_eval_seed(tmp_path):
     root = tmp_path / "artifacts"
     for seed, accuracy, macro_f1, delta in (
-        (42, 0.60, 0.58, -0.02),
-        (43, 0.70, 0.68, 0.01),
-        (44, 0.80, 0.78, 0.03),
+        (42, 0.60, 0.58, -0.15),
+        (43, 0.70, 0.68, -0.05),
+        (44, 0.80, 0.78, 0.05),
     ):
         folder = root / f"v2-r4-test-seed-{seed}"
         folder.mkdir(parents=True)
@@ -55,7 +55,7 @@ def test_v2_r4_aggregator_combines_policy_seeds_and_keeps_shared_eval_seed(tmp_p
     reinforce = next(row for row in result["rows"] if row["method"] == "reinforce")
     assert abs(reinforce["accuracy"]["mean"] - 0.70) < 1e-12
     assert reinforce["accuracy"]["sample_std"] > 0
-    assert abs(reinforce["delta_vs_full"]["mean"] - 0.02) < 1e-12
+    assert abs(reinforce["delta_vs_full"]["mean"] + 0.05) < 1e-12
     assert abs(reinforce["changed_final_roi_accuracy"]["mean"] - 0.70) < 1e-12
     assert (output / "r4_multi_seed_summary.csv").is_file()
     assert (output / "r4_multi_seed_summary.md").is_file()

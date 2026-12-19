@@ -34,6 +34,7 @@ try {
  Copy-Item -LiteralPath $Report -Destination (Join-Path $stage 'Rapport.pdf')
  Copy-Item -LiteralPath $Video -Destination (Join-Path $stage 'Demonstration.mp4')
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
+ $run | Add-Member -NotePropertyName packagedCodeSha -NotePropertyValue $sha
  $run | Add-Member -NotePropertyName runId -NotePropertyValue $ScientificRunId
  $run | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'SCIENTIFIC_RUN.json') -Encoding UTF8
  $science = Join-Path $stage 'scientific-artifacts'

@@ -257,23 +257,30 @@ def main():
             scores.append({"checkpoint": path.name, **score})
             print(scores[-1], flush=True)
             del agent
-        # Tie-break: accuracy, fewer interactions, then earliest candidate.
-        best = max(scores, key=lambda x: (x["macro_f1"], x["accuracy"], -x["mean_steps"]))
-        selected = args.output_dir / best["checkpoint"]
+        # Rank by the fixed validation sample, then enforce the full-validation
+        # eligibility gate before selecting any checkpoint. Never inspect test.
+        ranked = sorted(scores, key=lambda x: (x["macro_f1"], x["accuracy"], -x["mean_steps"]), reverse=True)
+        full_checks = []
+        best = full = None
+        for candidate in ranked:
+            agent = ReinforceAgent.load(args.output_dir / candidate["checkpoint"], device=args.device)
+            metrics = score_candidate(validation, agent, splits["validation"],
+                                      list(range(len(splits["validation"]))), args.seed, args.max_steps)
+            del agent
+            eligible = not args.exploration_v2 or (
+                metrics["directional_first_action_fraction"] >= 0.05 and metrics["unique_final_roi_count"] >= 3)
+            full_checks.append({"checkpoint": candidate["checkpoint"], "eligible": eligible, "metrics": metrics})
+            print("Full validation eligibility:", candidate["checkpoint"], eligible, flush=True)
+            if eligible:
+                best, full = candidate, metrics
+                break
+        if best is None:
+            (args.output_dir / "validation_eligibility.json").write_text(json.dumps(full_checks, indent=2), encoding="utf-8")
+            raise RuntimeError("No validation-ranked checkpoint passes the V2 full-validation diversity gate.")
         import shutil
-        shutil.copyfile(selected, args.output_dir / "best_reinforce_checkpoint.pt")
-        agent = ReinforceAgent.load(selected, device=args.device)
-        full = score_candidate(validation, agent, splits["validation"],
-                               list(range(len(splits["validation"]))), args.seed, args.max_steps)
+        shutil.copyfile(args.output_dir / best["checkpoint"], args.output_dir / "best_reinforce_checkpoint.pt")
     finally:
         validation.close()
-    if args.exploration_v2:
-        if full["directional_first_action_fraction"] < 0.05 or full["unique_final_roi_count"] < 3:
-            raise RuntimeError(
-                "V2 policy collapsed: expected image-dependent initial regions "
-                "on full validation (directional_first_action_fraction >= 0.05 "
-                "and at least 3 distinct final ROIs)."
-            )
     try:
         commit = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
     except (OSError, subprocess.SubprocessError):
@@ -289,7 +296,8 @@ def main():
               "classifier_sha256": sha256(args.classifier), "manifest_sha256": sha256(args.manifest),
               "selected_policy_sha256": sha256(args.output_dir / "best_reinforce_checkpoint.pt"),
               "split_counts": {k:len(v) for k,v in splits.items()},
-              "selection_metric": "validation macro F1", "selection_indices": indices,
+              "selection_metric": "validation macro F1 among full-validation eligible checkpoints", "selection_indices": indices,
+              "full_validation_eligibility_checks": full_checks,
               "validation_sample_seed": args.validation_sample_seed,
               "candidates": scores, "selected": best, "full_validation": full,
               "test_used_for_selection": False}

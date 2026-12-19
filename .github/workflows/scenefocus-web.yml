@@ -71,6 +71,7 @@ jobs:
           from webapp.api import app
           c = TestClient(app)
           assert c.get('/readyz').status_code == 503
+          assert c.post('/api/analyze/live',files={'file':('bad.png',b'invalid','image/png')}).status_code==400
           key = c.post('/api/workspaces').json()['key']
           assert len(key) == 43
           assert c.get('/api/history', headers={'X-Workspace-Key': 'invalid'}).status_code == 400
@@ -335,5 +336,12 @@ jobs:
           assert result["baseline"] and result["focused"] and result["trajectory"]
           assert 0 <= result["baseline"]["confidence"] <= 1
           assert 0 <= result["focused"]["confidence"] <= 1
-          print("Actual checkpoint inference passed; synthetic image, not an accuracy measurement.")
+          live = c.post("/api/analyze/live", files={"file": ("fixture.png", buf.getvalue(), "image/png")}, data={"steps": 3})
+          assert live.status_code == 200
+          events = [json.loads(line) for line in live.text.splitlines()]
+          assert events[0]["type"] == "started" and events[1]["type"] == "baseline" and events[-1]["type"] == "complete", events
+          frames = [event["frame"] for event in events if event["type"] == "frame"]
+          assert frames == events[-1]["analysis"]["result"]["trajectory"] and frames
+          assert events[-1]["analysis"]["result"]["focused"]["label"] == result["focused"]["label"]
+          print("Actual checkpoint inference and live action-stream parity passed; synthetic image, not an accuracy measurement.")
           PY

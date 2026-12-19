@@ -91,6 +91,8 @@ jobs:
         seed: [42, 43, 44]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -98,11 +100,43 @@ jobs:
         with:
           name: v2-cnn-frozen
           path: cnn
-      - run: |
+      - name: Confirm unchanged training inputs for reused policies
+        if: matrix.seed != 43
+        run: git diff --exit-code 4fe8ceee5d98afed9fb383b0dd81e1c0ee91ee61 HEAD -- src requirements.txt scripts ':!scripts/run_reinforce_intel.py'
+      - uses: actions/download-artifact@v4
+        if: matrix.seed != 43
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50545787259
+          name: v2-policy-seed-${{ matrix.seed }}
+          path: rl
+      - name: Verify reused policy provenance and original top-ranked eligibility
+        if: matrix.seed != 43
+        env:
+          EXPECTED_SEED: ${{ matrix.seed }}
+        run: |
+          python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          def sha(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+          r=json.loads(Path("rl/validation_selection.json").read_text())
+          assert r["seed"]==int(os.environ["EXPECTED_SEED"]) and r["episodes"]==5000
+          assert r["commit"]=="4fe8ceee5d98afed9fb383b0dd81e1c0ee91ee61" and r["test_used_for_selection"] is False
+          assert r["classifier_sha256"]==sha("cnn/resnet18_best.pt") and r["manifest_sha256"]==sha("cnn/data_manifest.csv")
+          assert r["selected_policy_sha256"]==sha("rl/best_reinforce_checkpoint.pt")
+          assert r["full_validation"]["directional_first_action_fraction"]>=.05 and r["full_validation"]["unique_final_roi_count"]>=3
+          top=max(r["candidates"],key=lambda x:(x["macro_f1"],x["accuracy"],-x["mean_steps"]))
+          assert top["checkpoint"]==r["selected"]["checkpoint"]
+          Path("rl/reuse_provenance.json").write_text(json.dumps({"source_run_id":50545787259,"source_sha":r["commit"],"reason":"original top-ranked policy already passes unchanged full-validation eligibility gate"}))
+          PY
+      - if: matrix.seed == 43
+        run: |
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -r requirements.txt kagglehub
-      - run: python scripts/download_intel_v2.py
+      - if: matrix.seed == 43
+        run: python scripts/download_intel_v2.py
       - name: Train masked REINFORCE and select on validation
+        if: matrix.seed == 43
         run: |
           python scripts/run_reinforce_intel.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --output-dir "rl" --exploration-v2 --entropy-coef 0.01 --seed "${{ matrix.seed }}" --episodes 5000 --batch-size 8 --eval-every-updates 125 --validation-limit 300 --validation-sample-seed 42 --device cpu
           python -m pip freeze > rl/environment_versions.txt
@@ -112,6 +146,7 @@ jobs:
           name: v2-policy-seed-${{ matrix.seed }}
           path: |
             rl/best_reinforce_checkpoint.pt
+            rl/reinforce_checkpoint_episode_*.pt
             rl/*.csv
             rl/*.json
             rl/environment_versions.txt

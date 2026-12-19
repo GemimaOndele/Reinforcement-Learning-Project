@@ -119,16 +119,26 @@ def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: floa
 def science():
     root = Path(os.getenv("SCENEFOCUS_RESULTS", str(ROOT / "results")))
     runs = []
-    for path in sorted(root.glob("r4/seed_*/r4_summary.json")):
+    # GitHub Actions downloads each seed into its artifact-named directory.
+    paths = set(root.glob("r4/seed_*/r4_summary.json"))
+    paths.update(root.glob("v2-r4-test-seed-*/r4_summary.json"))
+    paths.update(root.glob("r4-artifacts/v2-r4-test-seed-*/r4_summary.json"))
+    seen = set()
+    for path in sorted(paths):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
+            meta = data["meta"]
+            seed = meta.get("policy_seed")
+            if seed not in (42, 43, 44) or meta.get("split") != "test" or seed in seen:
+                continue
             rows = []
             for condition, metrics in data["conditions"].items():
                 for method, val in metrics["methods"].items():
                     rows.append({"condition": condition, "method": method,
                                  "accuracy": val["accuracy"], "macro_f1": val["macro_f1"],
                                  "latency_ms": val["mean_latency_ms"]})
-            runs.append({"seed": path.parent.name, "rows": rows})
+            runs.append({"seed": f"seed_{seed}", "rows": rows})
+            seen.add(seed)
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return {"runs": runs, "source": "offline R4 artifacts"}

@@ -1,0 +1,76 @@
+# R2 — Contrat de synchronisation V2 (R1 / R2 / R3 / R4)
+
+## Objectif
+
+Ce document fixe les éléments R2 qui doivent rester identiques pendant l'expérience V2. La baseline V1 et ses résultats ne sont pas remplacés par les nouveaux entraînements tant que la recette V2 n'est pas validée collectivement.
+
+## Contrat du classificateur partagé
+
+Fichier source : `src/models/classifier.py`.
+
+| Élément | Valeur canonique |
+|---|---|
+| Architecture | ResNet18 |
+| Taille d'entrée | 224 × 224 |
+| Couleurs | RGB |
+| Normalisation | ImageNet mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225) |
+| Classes et ordre | buildings, forest, glacier, mountain, sea, street |
+| Sortie | dictionnaire ordonné `{class_name: probability}` |
+| API publique | `SceneClassifier.predict(image)` et `predict_top1(image)` |
+
+R3 lit les probabilités dans l'ordre `classifier.class_names` et vérifie que les six clés correspondent. L'environnement expose une observation `uint8` RGB de taille 224 × 224 × 3. Le crop de R3 est redimensionné en 224 × 224 avant l'appel à `predict`; R2 applique la même normalisation ImageNet.
+
+## Contrat du manifeste
+
+Fichier source : `src/data/prepare_dataset.py`.
+
+- Colonnes minimales consommées par R1/R3 : `filepath`, `label`, `split`.
+- Colonnes supplémentaires émises par R2 : `source`, `sha256`.
+- Les chemins sont relatifs à la racine du dataset.
+- Les splits sont `train`, `validation`, `test`.
+- Les contenus identiques sont dédupliqués avant la séparation ; les empreintes ne doivent pas se recouper entre les splits.
+- Le test officiel est conservé et ne sert pas à sélectionner le CNN ou la politique.
+- Le manifeste V2 est généré une seule fois avec `--seed 42 --validation-fraction 0.2`, puis réutilisé sans modification par les trois entraînements de politique.
+
+## Seeds : distinction importante
+
+- **Seed du manifeste : 42**, fixé une seule fois pour créer exactement les mêmes lignes train/validation/test.
+- **Seed du CNN : 42**, fixé dans le workflow V2 pour produire un unique checkpoint CNN partagé.
+- **Seeds de REINFORCE : 42, 43, 44**, utilisées pour trois entraînements de politique indépendants contre le même CNN et le même manifeste.
+
+Ne pas régénérer le manifeste avec 43 ou 44 pour les politiques : cela changerait les données et invaliderait la comparaison multi-seeds prévue.
+
+## Augmentation CNN et environnement R3
+
+Le CNN V2 est entraîné avec `RandomResizedCrop(224, scale=(0.25, 1.0), ratio=(0.75, 1.33))` et flip horizontal. L'option `--full-image-only` est une ablation et ne doit pas remplacer le checkpoint principal requis par le workflow V2.
+
+R3 commence en V2 avec une fenêtre initiale pleine (`initial_window_ratio=1.0`), utilise des masques d'actions géométriquement valides et compare les régions à la référence plein cadre. Les récompenses label-based restent réservées au train ; validation et test utilisent la confiance sans transmettre les labels à l'environnement.
+
+## Vérifications faites sur le candidat V2
+
+Au 19/12/2026, inspection des branches et fichiers GitHub :
+
+- PR #41 utilise `integration-v2-exploration` (head `2dc0c5d`) au-dessus de `integration-candidate` (base `48cb6ee`).
+- Les fichiers `src/models/classifier.py`, `src/data/prepare_dataset.py` et `scripts/train_classifier.py` du candidat V2 correspondent aux versions présentes sur `R2-data-classifier`.
+- La factory R3 lit bien `filepath/label/split`, vérifie l'ordre des classes du checkpoint et retire les labels de validation/test.
+- Le workflow V2 construit un manifeste unique avec seed 42, entraîne un CNN partagé avec seed 42, puis lance REINFORCE sur les seeds 42, 43 et 44.
+- Le candidat V2 reste une PR draft ; ce contrôle de compatibilité n'est pas une approbation scientifique ni une validation de fusion.
+
+## Recette R2 avant promotion
+
+1. Vérifier le succès du job CNN du workflow V2 et télécharger l'artefact `v2-cnn-frozen`.
+2. Vérifier que le CSV est identique pour les trois jobs REINFORCE et que le checkpoint CNN a la même empreinte dans les trois.
+3. Vérifier que chaque `validation_selection.json` référence les empreintes exactes du manifeste et du CNN, et que `test_used_for_selection=false`.
+4. Vérifier les trois artefacts de politique et le fichier `frozen_selection.json`.
+5. Confirmer que R4 évalue les trois politiques avec le même CNN, le même manifeste et la configuration R3 gelée.
+6. Ne promouvoir aucun nouveau checkpoint ni score avant revue collective.
+
+## Commandes de contrôle local
+
+```bash
+python -m pytest -q tests/test_data_pipeline.py tests/test_classifier.py
+python -m compileall -q src scripts tests
+python -m src.data.prepare_dataset --data-root /path/to/intel --output outputs/data_manifest.csv --seed 42 --validation-fraction 0.2
+```
+
+Le dernier point doit être exécuté une seule fois pour créer le manifeste de l'expérience ; conserver ensuite ce fichier et son SHA-256 avec les artefacts.

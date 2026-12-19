@@ -23,16 +23,16 @@ try {
  $dirty = git -C $CodeRoot status --porcelain --untracked-files=no
  if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Code checkout has uncommitted tracked changes' }
  $codeZip = Join-Path $stage 'code.zip'
- git -C $CodeRoot merge-base --is-ancestor $run.headSha HEAD
+ $sha = git -C $CodeRoot rev-parse HEAD
+ if ($LASTEXITCODE -ne 0 -or !$sha) { throw 'Cannot identify code revision' }
+ git -C $CodeRoot merge-base --is-ancestor $run.headSha $sha
  if ($LASTEXITCODE -ne 0) { throw 'Code checkout does not contain the scientific source revision' }
- git -C $CodeRoot archive --format=zip --output=$codeZip HEAD
+ git -C $CodeRoot archive --format=zip --output=$codeZip $sha
  if ($LASTEXITCODE -ne 0) { throw 'Git archive failed' }
  Expand-Archive -LiteralPath $codeZip -DestinationPath (Join-Path $stage 'code')
  Remove-Item -LiteralPath $codeZip
  Copy-Item -LiteralPath $Report -Destination (Join-Path $stage 'Rapport.pdf')
  Copy-Item -LiteralPath $Video -Destination (Join-Path $stage 'Demonstration.mp4')
- $sha = git -C $CodeRoot rev-parse HEAD
- if ($LASTEXITCODE -ne 0) { throw 'Cannot identify code revision' }
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
  $run | Add-Member -NotePropertyName runId -NotePropertyValue $ScientificRunId
  $run | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'SCIENTIFIC_RUN.json') -Encoding UTF8

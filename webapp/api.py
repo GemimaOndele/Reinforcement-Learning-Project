@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from functools import lru_cache
 from threading import Lock
+from PIL import Image
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException, Header
 from fastapi.staticfiles import StaticFiles
 from src.scenefocus.inference import InferenceService, decode_image, flag_result, sha256_file, MAX_BYTES, CLASSES
@@ -29,7 +30,9 @@ def state():
     if not CNN.is_file():
         return "absent"
     try:
-        meta = json.loads(REPORT.read_text())
+        meta = json.loads(REPORT.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            return "cnn"
         if POLICY.is_file() and meta.get("test_used_for_selection") is False and meta.get("classifier_sha256") == digest(CNN) and meta.get("selected_policy_sha256") == digest(POLICY):
             return "full"
     except (OSError, ValueError, TypeError):
@@ -43,6 +46,18 @@ def engine(cnn_hash, policy_hash):
 @app.get("/api/status")
 def status():
     return {"mode": state(), "classes": CLASSES, "storage": "postgresql" if store else "session"}
+
+@app.get("/readyz")
+def readiness():
+    with lock:
+        mode = state()
+        if mode == "absent":
+            raise HTTPException(503, "CNN checkpoint unavailable")
+        try:
+            engine(digest(CNN), digest(POLICY) if mode == "full" else None)
+        except (RuntimeError, ValueError, OSError):
+            raise HTTPException(503, "Model loading failed")
+    return {"status": "ready", "mode": mode}
 
 @app.get("/healthz")
 def health():
@@ -77,7 +92,7 @@ def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: floa
             raise HTTPException(400, "Invalid workspace key")
     try:
         image = decode_image(file.file.read(MAX_BYTES + 1))
-    except (ValueError, OSError):
+    except (ValueError, OSError, Image.DecompressionBombError):
         raise HTTPException(400, "Invalid image")
     finally:
         file.file.close()

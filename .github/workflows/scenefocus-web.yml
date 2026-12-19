@@ -91,3 +91,47 @@ jobs:
           curl --fail http://127.0.0.1:8000/
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/readyz)" = 503
           test "$(docker exec scenefocus-ci id -u)" != 0
+  persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: test_history
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test_user -d test_history"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r webapp/requirements.txt numpy pillow httpx
+      - name: Verify real PostgreSQL persistence and workspace isolation
+        env:
+          DATABASE_URL: postgresql://test_user:local_ci_only@localhost:5432/test_history
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from webapp.api import app, store
+          from src.scenefocus.history import HistoryStore
+          import os
+          c = TestClient(app)
+          a = c.post('/api/workspaces').json()['key']
+          b = c.post('/api/workspaces').json()['key']
+          assert a != b
+          store.initialize()
+          store.append(a, {'fixture': 'synthetic persistence test', 'image': 'not retained'})
+          reopened = HistoryStore(os.environ['DATABASE_URL'])
+          assert reopened.recent(a)[0]['fixture'] == 'synthetic persistence test'
+          assert 'image' not in reopened.recent(a)[0]
+          assert c.get('/api/history', headers={'X-Workspace-Key': b}).json()['records'] == []
+          assert c.get('/api/history', headers={'X-Workspace-Key': a}).json()['records'][0]['fixture'] == 'synthetic persistence test'
+          PY

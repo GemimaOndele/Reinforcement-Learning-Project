@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import statistics
 import subprocess
 import sys
@@ -25,9 +24,10 @@ def summarize_runs(reports: list[dict]) -> dict:
             "std": statistics.pstdev(values),
             "values": values,
         }
-    # One classifier inference is made on reset, then one per environment action.
+    # reset performs two predictions (full-image baseline + initial crop),
+    # followed by one classifier prediction for every environment action.
     call_values = [
-        float(report["full_validation"]["mean_steps"]) + 1.0
+        float(report["full_validation"]["mean_steps"]) + 2.0
         for report in reports
     ]
     summary["mean_classifier_calls"] = {

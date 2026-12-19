@@ -34,6 +34,7 @@ try {
  $sha = git -C $CodeRoot rev-parse HEAD
  if ($LASTEXITCODE -ne 0) { throw 'Cannot identify code revision' }
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
+ $run | Add-Member -NotePropertyName runId -NotePropertyValue $ScientificRunId
  $run | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'SCIENTIFIC_RUN.json') -Encoding UTF8
  $science = Join-Path $stage 'scientific-artifacts'
  New-Item -ItemType Directory -Path $science | Out-Null
@@ -42,8 +43,8 @@ try {
    if (!(Test-Path -LiteralPath $source -PathType Container)) { throw "Missing artifact directory: $name" }
    Copy-Item -LiteralPath $source -Destination $science -Recurse
  }
- Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dest
  Add-Type -AssemblyName System.IO.Compression.FileSystem
+ [IO.Compression.ZipFile]::CreateFromDirectory($stage, $dest, [IO.Compression.CompressionLevel]::Optimal, $false)
  $archive = [IO.Compression.ZipFile]::OpenRead($dest)
  try {
    $names = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
@@ -52,6 +53,9 @@ try {
    }
  } finally { $archive.Dispose() }
  Get-FileHash -LiteralPath $dest -Algorithm SHA256
+} catch {
+ if (Test-Path -LiteralPath $dest -PathType Leaf) { Remove-Item -LiteralPath $dest -Force }
+ throw
 } finally {
  Remove-Item -LiteralPath $stage -Recurse -Force
 }

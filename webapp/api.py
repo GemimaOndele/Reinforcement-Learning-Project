@@ -3,11 +3,13 @@ import os
 import json
 from pathlib import Path
 from functools import lru_cache
-from threading import Lock, BoundedSemaphore
+from threading import Lock, BoundedSemaphore, Thread
+from queue import Queue
 from PIL import Image
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException, Header
 from fastapi.staticfiles import StaticFiles
-from src.scenefocus.inference import InferenceService, decode_image, flag_result, sha256_file, MAX_BYTES, CLASSES
+from fastapi.responses import StreamingResponse
+from src.scenefocus.inference import InferenceService, decode_image, flag_result, sha256_file, MAX_BYTES, CLASSES, top1, validate_probabilities
 
 ROOT = Path(__file__).resolve().parents[1]
 CNN = Path(os.getenv("SCENEFOCUS_CNN", str(ROOT / "outputs/resnet18_best.pt")))
@@ -121,6 +123,111 @@ def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: floa
         except Exception:
             pass
     return {**record, "persisted": persisted}
+
+
+@app.post("/api/analyze/live")
+def analyze_live(file: UploadFile = File(...), steps: int = Form(10), threshold: float = Form(.6), x_workspace_key: str | None = Header(None)):
+    """Stream real inference stages and each Gymnasium action as NDJSON."""
+    if not 1 <= steps <= 10 or not 0 <= threshold <= 1:
+        file.file.close()
+        raise HTTPException(422, "Invalid analysis settings")
+    if x_workspace_key is not None:
+        try:
+            key_hash(x_workspace_key)
+        except ValueError:
+            file.file.close()
+            raise HTTPException(400, "Invalid workspace key")
+    if not inference_slots.acquire(blocking=False):
+        file.file.close()
+        raise HTTPException(429, "Inference busy; retry later", headers={"Retry-After": "5"})
+    try:
+        try:
+            image = decode_image(file.file.read(MAX_BYTES + 1))
+        except (ValueError, OSError, Image.DecompressionBombError):
+            raise HTTPException(400, "Invalid image")
+        finally:
+            file.file.close()
+    except Exception:
+        inference_slots.release()
+        raise
+
+    events = Queue()
+    def emit(kind, **payload):
+        events.put({"type": kind, **payload})
+
+    class LiveClassifier:
+        def __init__(self, base):
+            self.base = base
+            self.first = True
+        def __getattr__(self, name):
+            return getattr(self.base, name)
+        def predict(self, *args, **kwargs):
+            result = self.base.predict(*args, **kwargs)
+            if self.first:
+                self.first = False
+                emit("baseline", prediction=top1(validate_probabilities(result)))
+            return result
+
+    class LiveEnvironment:
+        def __init__(self, base):
+            self.base = base
+        def __getattr__(self, name):
+            return getattr(self.base, name)
+        def publish(self, info):
+            last = info["trajectory"][-1]
+            emit("frame", frame={"step": int(last["step"]), "action": str(last["action"]),
+                                 "window_xyxy": list(map(int, last["window_xyxy"])),
+                                 "score": float(last["score"]) if "score" in last else None})
+        def reset(self, *args, **kwargs):
+            obs, info = self.base.reset(*args, **kwargs)
+            self.publish(info)
+            return obs, info
+        def step(self, action):
+            result = self.base.step(action)
+            self.publish(result[-1])
+            return result
+
+    def work():
+        try:
+            emit("started", width=image.width, height=image.height)
+            with lock:
+                mode = state()
+                if mode == "absent":
+                    emit("error", message="Modèles indisponibles.")
+                    return
+                source = engine(digest(CNN), digest(POLICY) if mode == "full" else None)
+                factory = (lambda **kwargs: LiveEnvironment(source.env_factory(**kwargs))) if source.agent is not None else None
+                live = InferenceService(LiveClassifier(source.classifier), source.agent, factory, source.provenance)
+                result = live.analyze(image, max_steps=steps)
+            record = {"result": result, "width": image.width, "height": image.height,
+                      "reasons": flag_result(result, threshold)}
+            persisted = False
+            if store and x_workspace_key:
+                try:
+                    store.initialize()
+                    store.append(x_workspace_key, record)
+                    persisted = True
+                except Exception:
+                    pass
+            emit("complete", analysis={**record, "persisted": persisted})
+        except Exception:
+            emit("error", message="Analyse interrompue : inférence indisponible.")
+        finally:
+            inference_slots.release()
+            events.put(None)
+    def stream():
+        while True:
+            event = events.get()
+            if event is None:
+                break
+            yield json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n"
+    try:
+        Thread(target=work, daemon=True).start()
+    except Exception:
+        inference_slots.release()
+        raise HTTPException(503, "Inference unavailable")
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 @app.get("/api/science")
 def science():

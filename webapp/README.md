@@ -31,11 +31,13 @@ gh run download $run -R $repo -D $dest
 if ($LASTEXITCODE -ne 0) { throw "Artifact download failed" }
 & "$PWD/webapp/verify-release.ps1" -ArtifactRoot $dest
 $env:SCENEFOCUS_CNN = Join-Path $dest "v2-cnn-frozen/resnet18_best.pt"
-$env:SCENEFOCUS_POLICY = Join-Path $dest "v2-policy-seed-42/best_reinforce_checkpoint.pt"
-$env:SCENEFOCUS_SELECTION = Join-Path $dest "v2-policy-seed-42/validation_selection.json"
+$freeze = Get-Content (Join-Path $dest "v2-validation-freeze/frozen_selection.json") -Raw | ConvertFrom-Json
+$seed = $freeze.selected_seed
+$env:SCENEFOCUS_POLICY = Join-Path $dest "v2-policy-seed-$seed/best_reinforce_checkpoint.pt"
+$env:SCENEFOCUS_SELECTION = Join-Path $dest "v2-policy-seed-$seed/validation_selection.json"
 $env:SCENEFOCUS_RESULTS = $dest
 foreach ($p in @($env:SCENEFOCUS_CNN,$env:SCENEFOCUS_POLICY,$env:SCENEFOCUS_SELECTION)) { if (!(Test-Path $p)) { throw "Missing artifact: $p" } }
 $m = Get-Content $env:SCENEFOCUS_SELECTION -Raw | ConvertFrom-Json
 if ($m.test_used_for_selection -ne $false -or (Get-FileHash $env:SCENEFOCUS_CNN -Algorithm SHA256).Hash -ne $m.classifier_sha256 -or (Get-FileHash $env:SCENEFOCUS_POLICY -Algorithm SHA256).Hash -ne $m.selected_policy_sha256) { throw "Checkpoint provenance verification failed" }
 ```
-Seed 42 is the predeclared demonstration policy, not a policy selected on test accuracy. Keep all three seeds for the scientific report. After starting the API, verify /readyz and /api/status before recording the demo. Do not commit the downloaded release artifacts or workspace keys.
+The demonstration uses the policy selected by the validation-only freeze, never by test accuracy. Keep all three seeds for the scientific report. After starting the API, verify /readyz and /api/status before recording the demo. Do not commit the downloaded release artifacts or workspace keys.

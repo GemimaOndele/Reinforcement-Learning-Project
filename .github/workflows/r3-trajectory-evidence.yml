@@ -1,0 +1,119 @@
+name: R3 real REINFORCE trajectory evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful "SceneFocus exploration v2" run ID
+        required: true
+        type: string
+      policy_seed:
+        description: Frozen REINFORCE policy seed
+        required: true
+        type: choice
+        options:
+          - "42"
+          - "43"
+          - "44"
+      image_index:
+        description: Zero-based image index in the validation split
+        required: true
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  trajectory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      MPLBACKEND: Agg
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source scientific run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          python - <<'PY'
+          import os
+          value = os.environ["SOURCE_RUN_ID"]
+          if not value.isdigit() or int(value) <= 0:
+              raise SystemExit("source_run_id must be a positive integer")
+          PY
+          gh run view "$SOURCE_RUN_ID" --repo GemimaOndele/Reinforcement-Learning-Project --json conclusion,headBranch,workflowName
+          python - <<'PY'
+          import json, os, subprocess
+          run = json.loads(subprocess.check_output([
+              "gh", "run", "view", os.environ["SOURCE_RUN_ID"],
+              "--repo", "GemimaOndele/Reinforcement-Learning-Project",
+              "--json", "conclusion,headBranch,workflowName"
+          ], text=True))
+          expected = {
+              "conclusion": "success",
+              "headBranch": "integration-v2-exploration",
+              "workflowName": "SceneFocus exploration v2",
+          }
+          if run != expected:
+              raise SystemExit(f"Source run is not an eligible completed V2 run: {run}")
+          PY
+      - name: Download frozen CNN and selected policy from source run
+        uses: actions/download-artifact@v4
+        with:
+          name: v2-cnn-frozen
+          path: artifacts/cnn
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: Download selected REINFORCE policy
+        uses: actions/download-artifact@v4
+        with:
+          name: v2-policy-seed-${{ inputs.policy_seed }}
+          path: artifacts/policy
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify required frozen files
+        shell: bash
+        run: |
+          test -s artifacts/cnn/data_manifest.csv
+          test -s artifacts/cnn/resnet18_best.pt
+          test -s artifacts/policy/best_reinforce_checkpoint.pt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install inference dependencies
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt kagglehub
+      - name: Download pinned Intel dataset
+        run: python scripts/download_intel_v2.py
+      - name: Record a real deterministic validation trajectory
+        env:
+          POLICY_SEED: ${{ inputs.policy_seed }}
+          IMAGE_INDEX: ${{ inputs.image_index }}
+        run: |
+          mkdir -p r3-evidence
+          python scripts/record_reinforce_trajectory.py \
+            --data-root "$INTEL_ROOT" \
+            --manifest artifacts/cnn/data_manifest.csv \
+            --classifier artifacts/cnn/resnet18_best.pt \
+            --policy artifacts/policy/best_reinforce_checkpoint.pt \
+            --split validation \
+            --image-index "$IMAGE_INDEX" \
+            --seed "$POLICY_SEED" \
+            --max-steps 10 \
+            --output "r3-evidence/trajectory_seed_${POLICY_SEED}.json" \
+            --plot "r3-evidence/trajectory_seed_${POLICY_SEED}.png"
+          python -m pip freeze > r3-evidence/environment_versions.txt
+      - name: Upload R3 trajectory evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: r3-real-trajectory-seed-${{ inputs.policy_seed }}
+          path: r3-evidence/
+          retention-days: 30
+          if-no-files-found: error

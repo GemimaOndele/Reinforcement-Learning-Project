@@ -4,7 +4,8 @@ param(
  [Parameter(Mandatory=$true)][string]$Report,
  [Parameter(Mandatory=$true)][string]$Video,
  [Parameter(Mandatory=$true)][string]$OutputZip,
- [Parameter(Mandatory=$true)][long]$ScientificRunId
+ [Parameter(Mandatory=$true)][long]$ScientificRunId,
+ [string]$DemoEvidence
 )
 $ErrorActionPreference = 'Stop'
 $repo = 'GemimaOndele/Reinforcement-Learning-Project'
@@ -42,6 +43,15 @@ try {
  }
  Copy-Item -LiteralPath $Report -Destination (Join-Path $stage 'Rapport.pdf')
  Copy-Item -LiteralPath $Video -Destination (Join-Path $stage 'Demonstration.mp4')
+ if ($DemoEvidence) {
+   $evidence = Join-Path $stage 'demo-evidence'
+   New-Item -ItemType Directory -Path $evidence | Out-Null
+   foreach ($name in @('01-dashboard.png','02-analysis.png','03-history.png','04-science.png','demo-analysis.json','demo-history.csv','video_provenance.json')) {
+     $source = Join-Path $DemoEvidence $name
+     if (!(Test-Path -LiteralPath $source -PathType Leaf) -or (Get-Item -LiteralPath $source).Length -eq 0) { throw "Missing demo evidence: $name" }
+     Copy-Item -LiteralPath $source -Destination $evidence
+   }
+ }
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
  $run | Add-Member -NotePropertyName packagedCodeSha -NotePropertyValue $sha
  $run | Add-Member -NotePropertyName runId -NotePropertyValue $ScientificRunId

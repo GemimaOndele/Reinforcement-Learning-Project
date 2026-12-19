@@ -8,7 +8,7 @@ from reportlab.lib.styles import getSampleStyleSheet,ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,PageBreak,Image,LongTable
 p=argparse.ArgumentParser()
 p.add_argument("--artifacts",type=Path,required=True); p.add_argument("--output",type=Path,required=True)
-p.add_argument("--run-id",required=True); p.add_argument("--source-sha",required=True); a=p.parse_args()
+p.add_argument("--screenshots",type=Path,required=True); p.add_argument("--run-id",required=True); p.add_argument("--source-sha",required=True); a=p.parse_args()
 root=a.artifacts.resolve()
 def load(p): return json.loads(p.read_text(encoding="utf-8"))
 freeze=load(root/"v2-validation-freeze/frozen_selection.json")
@@ -84,6 +84,22 @@ para("Le test officiel a déjà été observé lors de l'expérience V1 ; l'éva
 para("Pour reproduire : télécharger Intel Image Classification version 2, réutiliser le manifeste et les checkpoints identifiés par SHA-256, puis exécuter les scripts du dépôt. Les configurations, historiques, matrices et enregistrements par image sont fournis dans les artefacts scientifiques.")
 para("Références : Williams (1992), Simple statistical gradient-following algorithms for connectionist reinforcement learning ; He et al. (2016), Deep Residual Learning for Image Recognition ; Gymnasium ; PyTorch/torchvision ; Intel Image Classification (Kaggle).")
 para("Ce rapport décrit les résultats observés sans masquer les conditions où REINFORCE n'améliore pas le CNN. La validation pédagogique et toute décision de déploiement appartiennent à l'équipe.","SFSmall")
+story.append(PageBreak())
+head("7. Application React / FastAPI — recette réelle")
+para("Captures du navigateur réalisées avec les checkpoints gelés et PostgreSQL dans la CI, sans maquette ni résultats simulés.")
+for filename, caption in (("01-dashboard.png","Tableau de bord"),("02-analysis.png","Analyse réelle et comparaison CNN / REINFORCE"),("03-history.png","Historique privé et export"),("04-science.png","Laboratoire R4")):
+ path=a.screenshots/filename
+ if not path.is_file(): raise FileNotFoundError(path)
+ from PIL import Image as PIL
+ with PIL.open(path) as im: w,h=im.size
+ scale=min(485/w,265/h)
+ story.append(Image(str(path),width=w*scale,height=h*scale))
+ para(escape(caption),"SFSmall")
+ if filename=="02-analysis.png": story.append(PageBreak())
+head("8. Code et traçabilité")
+para('Dépôt : <link href="https://github.com/GemimaOndele/Reinforcement-Learning-Project">GitHub Code</link> · <link href="https://github.com/users/GemimaOndele/projects/10">GitHub Projects #10</link>.')
+para(f'Exécution scientifique : <link href="https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/{escape(a.run_id)}">Actions {escape(a.run_id)}</link>.')
+para("Scripts principaux : scripts/train_classifier.py (ResNet18), scripts/run_reinforce_intel.py (REINFORCE), scripts/r4_evaluate.py (robustesse), src/environment/region_selection.py (Gymnasium), webapp/api.py (API), webapp/frontend/src/main.tsx (interface). Le code intégral et les empreintes sont fournis dans le ZIP.")
 def footer(canvas,doc):
  canvas.saveState(); canvas.setStrokeColor(colors.HexColor("#c8d6df")); canvas.line(48,40,548,40)
  canvas.setFont("Helvetica",7.5); canvas.setFillColor(colors.HexColor("#43566a")); canvas.drawString(48,27,"SceneFocus AI · Rapport V2 · provenance SHA-256"); canvas.drawRightString(548,27,str(doc.page)); canvas.restoreState()

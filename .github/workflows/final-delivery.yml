@@ -104,7 +104,7 @@ jobs:
         run: python webapp/release/record_v2_demo.py
       - name: Generate and validate scientific PDF
         run: |
-          python webapp/release/build_v2_report.py --artifacts "$ARTIFACT_ROOT" --output delivery/Rapport_SceneFocus_AI.pdf --run-id "$SCIENTIFIC_RUN_ID" --source-sha "$SCIENTIFIC_RUN_SHA"
+          python webapp/release/build_v2_report.py --artifacts "$ARTIFACT_ROOT" --screenshots delivery/demo --output delivery/Rapport_SceneFocus_AI.pdf --run-id "$SCIENTIFIC_RUN_ID" --source-sha "$SCIENTIFIC_RUN_SHA"
           pdfinfo delivery/Rapport_SceneFocus_AI.pdf
           python - <<'PY'
           from pypdf import PdfReader
@@ -116,7 +116,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pwsh -File webapp/package-submission.ps1 -CodeRoot "$PWD" -ArtifactRoot "$ARTIFACT_ROOT" -Report "$PWD/delivery/Rapport_SceneFocus_AI.pdf" -Video "$PWD/delivery/demo/SceneFocus_AI_Demonstration.mp4" -OutputZip "$PWD/delivery/SceneFocus_AI_Submission.zip" -ScientificRunId "$SCIENTIFIC_RUN_ID"
+          pwsh -File webapp/package-submission.ps1 -CodeRoot "$PWD" -ArtifactRoot "$ARTIFACT_ROOT" -Report "$PWD/delivery/Rapport_SceneFocus_AI.pdf" -Video "$PWD/delivery/demo/SceneFocus_AI_Demonstration.mp4" -OutputZip "$PWD/delivery/SceneFocus_AI_Submission.zip" -ScientificRunId "$SCIENTIFIC_RUN_ID" -DemoEvidence "$PWD/delivery/demo"
       - uses: actions/upload-artifact@v4
         with:
           name: SceneFocus-AI-final-submission

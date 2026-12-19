@@ -47,39 +47,46 @@ def build_manifest(root, validation_fraction=0.2, seed=42):
     train_all = scan(root, "seg_train", "train")
     test = scan(root, "seg_test", "test")
 
-    # Keep every occurrence so a label conflict can be audited without changing
-    # either the source files or the official test cohort.
+    # The public Intel archive contains a small number of byte-identical images
+    # assigned to different class folders. Never guess a label: preserve the
+    # official test cohort, drop its conflicting train copies, and quarantine
+    # every train-only hash that has more than one label.
     rows_by_hash = {}
     for row in train_all + test:
         rows_by_hash.setdefault(row["sha256"], []).append(row)
-    conflicts = {
-        digest: occurrences
-        for digest, occurrences in rows_by_hash.items()
-        if len({row["label"] for row in occurrences}) > 1
+
+    test_labels_by_hash = {}
+    for row in test:
+        test_labels_by_hash.setdefault(row["sha256"], set()).add(row["label"])
+    ambiguous_test = {
+        digest: labels for digest, labels in test_labels_by_hash.items()
+        if len(labels) > 1
     }
-    if conflicts:
-        details = []
-        for digest, occurrences in sorted(conflicts.items()):
-            locations = ", ".join(
-                f"{row['filepath']} [label={row['label']}, split={row['split']}]"
-                for row in sorted(occurrences, key=lambda item: item["filepath"])
-            )
-            details.append(f"SHA-256 {digest}: {locations}")
+    if ambiguous_test:
+        details = ", ".join(
+            f"{digest}: {sorted(labels)}" for digest, labels in sorted(ambiguous_test.items())
+        )
         raise ValueError(
-            "Identical image content has conflicting labels. No manifest was written; "
-            "inspect these source records and resolve the dataset provenance:\n- "
-            + "\n- ".join(details)
+            "Official test contains identical image content with conflicting labels; "
+            "cannot preserve an unambiguous test cohort: " + details
         )
 
-    test_hashes = {row["sha256"] for row in test}
+    test_hashes = set(test_labels_by_hash)
+    ambiguous_train_only = {
+        digest
+        for digest, occurrences in rows_by_hash.items()
+        if digest not in test_hashes
+        and len({row["label"] for row in occurrences if row["split"] == "train"}) > 1
+    }
     seen = set()
     train = []
     for row in sorted(train_all, key=lambda item: (item["label"], item["filepath"])):
         digest = row["sha256"]
-        if digest in test_hashes or digest in seen:
+        if digest in test_hashes or digest in ambiguous_train_only or digest in seen:
             continue
         seen.add(digest)
         train.append(row)
+
 
     classes = sorted({row["label"] for row in train})
     if tuple(classes) != CLASSES or {row["label"] for row in test} != set(CLASSES):

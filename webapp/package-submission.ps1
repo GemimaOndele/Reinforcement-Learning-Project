@@ -23,6 +23,8 @@ try {
  $dirty = git -C $CodeRoot status --porcelain --untracked-files=no
  if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Code checkout has uncommitted tracked changes' }
  $codeZip = Join-Path $stage 'code.zip'
+ git -C $CodeRoot merge-base --is-ancestor $run.headSha HEAD
+ if ($LASTEXITCODE -ne 0) { throw 'Code checkout does not contain the scientific source revision' }
  git -C $CodeRoot archive --format=zip --output=$codeZip HEAD
  if ($LASTEXITCODE -ne 0) { throw 'Git archive failed' }
  Expand-Archive -LiteralPath $codeZip -DestinationPath (Join-Path $stage 'code')
@@ -41,6 +43,14 @@ try {
    Copy-Item -LiteralPath $source -Destination $science -Recurse
  }
  Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $dest
+ Add-Type -AssemblyName System.IO.Compression.FileSystem
+ $archive = [IO.Compression.ZipFile]::OpenRead($dest)
+ try {
+   $names = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
+   foreach ($required in @('Rapport.pdf','Demonstration.mp4','CODE_COMMIT.txt','SCIENTIFIC_RUN.json','code/README.md')) {
+     if ($names -notcontains $required) { throw "ZIP missing $required" }
+   }
+ } finally { $archive.Dispose() }
  Get-FileHash -LiteralPath $dest -Algorithm SHA256
 } finally {
  Remove-Item -LiteralPath $stage -Recurse -Force

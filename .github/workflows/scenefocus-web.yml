@@ -59,7 +59,12 @@ jobs:
               inference_slots.release()
               inference_slots.release()
           for _ in range(3):
+              assert c.post("/api/analyze", files={"file": ("invalid.png", b"invalid", "image/png")}).status_code == 400
               assert c.post("/api/analyze", files={"file": ("fixture.png", image.getvalue(), "image/png")}).status_code == 503
+          assert inference_slots.acquire(blocking=False)
+          assert inference_slots.acquire(blocking=False)
+          inference_slots.release()
+          inference_slots.release()
           PY
       - name: Verify scientific artifact ingestion
         run: |

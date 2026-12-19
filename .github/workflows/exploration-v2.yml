@@ -17,7 +17,8 @@ permissions:
   actions: read
 concurrency:
   group: scenefocus-exploration-v2
-  cancel-in-progress: false
+  # A newer corrected experiment supersedes a stale long-running R4 evaluation.
+  cancel-in-progress: true
 env:
   OMP_NUM_THREADS: '2'
   MKL_NUM_THREADS: '2'

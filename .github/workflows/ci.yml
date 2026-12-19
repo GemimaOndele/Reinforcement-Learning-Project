@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+    branches: [main, dev, "R*-*"]
+  pull_request:
+    branches: [main, dev]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check documentation and Python syntax
+        run: |
+          test -f README.md
+          test -f docs/INTERFACES.md
+          python -m compileall -q .
+      - name: Run tests when available
+        run: |
+          if [ -d tests ] && find tests -name 'test_*.py' | grep -q .; then
+            python -m pip install -r requirements.txt
+            python -m pytest -q
+          else
+            echo "No automated tests yet — initialization only."
+          fi

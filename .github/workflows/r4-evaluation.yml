@@ -1,0 +1,84 @@
+name: R4 évaluation CNN / REINFORCE et robustesse
+on:
+  push:
+    branches: [claude/project-thread-3cju68, R4-sarsa-evaluation]
+    paths:
+      - '.github/workflows/r4-evaluation.yml'
+      - 'src/evaluation/**'
+      - 'scripts/r4_evaluate.py'
+  workflow_dispatch:
+    inputs:
+      max_per_class:
+        description: 'Sous-échantillon stratifié par classe (vide = test complet)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: r4-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Sources R1/R2/R3 épinglées (branche integration-candidate) et modèles candidats seed 42.
+  INTEGRATION_SHA: 48cb6ee
+  RELEASE_TAG: scientific-candidate-seed42-bd3b78c
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer le runtime CPU
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt kagglehub
+      - name: Superposer les modules R1/R2/R3 épinglés (sans modifier la branche)
+        run: |
+          git fetch origin integration-candidate
+          git checkout "$INTEGRATION_SHA" -- src/agents src/environment src/models src/training
+          git log -1 --format='%H %s' "$INTEGRATION_SHA"
+      - name: Récupérer les modèles candidats publiés (release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$RELEASE_TAG" --pattern 'scenefocus-seed42-runtime.zip' --dir candidate
+          cd candidate && unzip -q scenefocus-seed42-runtime.zip && sha256sum models/*.pt results/data_manifest.csv
+      - name: Récupérer le dataset Intel officiel (sans identifiants ni miroir)
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import kagglehub
+          root = Path(kagglehub.dataset_download("puneet6060/intel-image-classification")).resolve()
+          assert (root / "seg_test").is_dir(), "layout inattendu"
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"INTEL_ROOT={root}\n")
+          PY
+      - name: Tests unitaires R4
+        run: python -m pytest -q tests/test_r4_evaluation.py
+      - name: Évaluation sur le test officiel (propre + perturbations + grille)
+        run: |
+          EXTRA=""
+          if [ -n "${{ github.event.inputs.max_per_class }}" ]; then EXTRA="--max-per-class ${{ github.event.inputs.max_per_class }}"; fi
+          python -m scripts.r4_evaluate --data-root "$INTEL_ROOT" \
+            --manifest candidate/results/data_manifest.csv \
+            --classifier candidate/models/resnet18_best.pt \
+            --policy candidate/models/best_reinforce_checkpoint.pt \
+            --train-metrics candidate/results/reinforce_run/train_metrics.csv \
+            --eval-metrics candidate/results/reinforce_run/eval_metrics.csv \
+            --output-dir r4-results --split test --grid --seed 42 $EXTRA
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r4-evaluation-results
+          path: r4-results/
+          retention-days: 30
+          if-no-files-found: error

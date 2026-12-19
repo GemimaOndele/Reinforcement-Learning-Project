@@ -3,7 +3,7 @@ import os
 import json
 from pathlib import Path
 from functools import lru_cache
-from threading import Lock
+from threading import Lock, BoundedSemaphore
 from PIL import Image
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException, Header
 from fastapi.staticfiles import StaticFiles
@@ -18,6 +18,7 @@ from src.scenefocus.history import HistoryStore, new_key, key_hash
 store = HistoryStore(os.environ['DATABASE_URL']) if os.getenv('DATABASE_URL') else None
 app = FastAPI(title="SceneFocus AI")
 lock = Lock()
+inference_slots = BoundedSemaphore(2)
 
 @lru_cache(maxsize=4)
 def verified(path, stamp):
@@ -96,14 +97,19 @@ def analyze(file: UploadFile = File(...), steps: int = Form(10), threshold: floa
         raise HTTPException(400, "Invalid image")
     finally:
         file.file.close()
-    with lock:
-        mode = state()
-        if mode == "absent":
-            raise HTTPException(503, "CNN checkpoint unavailable")
-        try:
-            result = engine(digest(CNN), digest(POLICY) if mode == "full" else None).analyze(image, max_steps=steps)
-        except (RuntimeError, ValueError, OSError):
-            raise HTTPException(503, "Inference unavailable")
+    if not inference_slots.acquire(blocking=False):
+        raise HTTPException(429, "Inference busy; retry later", headers={"Retry-After": "5"})
+    try:
+        with lock:
+            mode = state()
+            if mode == "absent":
+                raise HTTPException(503, "CNN checkpoint unavailable")
+            try:
+                result = engine(digest(CNN), digest(POLICY) if mode == "full" else None).analyze(image, max_steps=steps)
+            except (RuntimeError, ValueError, OSError):
+                raise HTTPException(503, "Inference unavailable")
+    finally:
+        inference_slots.release()
     record = {"result": result, "width": image.width, "height": image.height, "reasons": flag_result(result, threshold)}
     persisted = False
     if store and x_workspace_key:

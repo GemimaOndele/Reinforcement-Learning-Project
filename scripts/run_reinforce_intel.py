@@ -145,6 +145,8 @@ def main():
     parser.add_argument("--validation-limit", type=int, default=300,
                         help="Fixed stratified candidate selection subset; 0 means all validation.")
     parser.add_argument("--max-steps", type=int, default=10)
+    parser.add_argument("--initial-window-ratio", type=float, default=None,
+                        help="Initial ROI ratio in (0, 1]; defaults to 1.0 for V2 and 0.75 for V1.")
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--train-reward-mode", choices=("label", "confidence"), default="label",
@@ -159,6 +161,11 @@ def main():
         parser.error("Invalid experiment budget")
     if args.learning_rate <= 0 or not 0.0 <= args.gamma <= 1.0:
         parser.error("learning-rate must be > 0 and gamma must be in [0, 1]")
+    if args.initial_window_ratio is not None and not 0.25 <= args.initial_window_ratio <= 1.0:
+        parser.error("initial-window-ratio must be between 0.25 and 1.0")
+    initial_window_ratio = args.initial_window_ratio
+    if initial_window_ratio is None:
+        initial_window_ratio = 1.0 if args.exploration_v2 else 0.75
     if args.device == "auto":
         args.device = "cuda" if torch.cuda.is_available() else "cpu"
     if args.device.startswith("cuda") and not torch.cuda.is_available():
@@ -182,9 +189,10 @@ def main():
     common = dict(data_root=str(args.data_root.resolve()),
                   manifest_path=str(args.manifest.resolve()),
                   checkpoint_path=str(args.classifier.resolve()),
-                  max_steps=args.max_steps)
+                  max_steps=args.max_steps,
+                  initial_window_ratio=initial_window_ratio)
     if args.exploration_v2:
-        common.update(initial_window_ratio=1.0, relative_reward=True, enforce_action_mask=True)
+        common.update(relative_reward=True, enforce_action_mask=True)
     train = create_env_from_manifest(**common, split="train", classifier=classifier,
                                       reward_mode=args.train_reward_mode)
     validation = create_env_from_manifest(**common, split="validation", classifier=classifier)

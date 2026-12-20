@@ -82,7 +82,9 @@ jobs:
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -r requirements.txt -r webapp/requirements.txt reportlab pillow kagglehub playwright pypdf
           python -m playwright install --with-deps chromium
-      - name: Build React frontend
+      - name: Build React frontend with real licensed footage
+        env:
+          SCENEFOCUS_REQUIRE_REAL_VIDEOS: '1'
         working-directory: webapp/frontend
         run: |
           npm install --no-audit --no-fund
@@ -144,6 +146,9 @@ jobs:
             delivery/demo/demo-history.csv
             delivery/demo/demo-video-observations.json
             delivery/demo/video_provenance.json
+            delivery/demo/real-video-provenance.json
+            delivery/demo/mumbai-street.webm
+            delivery/demo/aberffraw-beach.webm
             delivery/demo/*.png
             delivery/SceneFocus_AI_Submission.zip
           retention-days: 30

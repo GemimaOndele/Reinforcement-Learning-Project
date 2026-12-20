@@ -1,0 +1,3 @@
+SceneFocus AI final submission
+Scientific run: 50548364859
+Independent verification: SHA-256, three seeds, 13 conditions, aggregate metrics passed.

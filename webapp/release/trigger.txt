@@ -6,3 +6,4 @@ Interactive batch simulation: real curated scenes, original/blur/brightness and 
 2026-12-20: immersive supervision, authentic ROI zoom and replay, updated project snapshot; regenerate delivery.
 2026-12-20: add gallery selection in Analyse and exercise actual inference from gallery.
 2026-12-20: correct chart contrast in immersive mode after live visual review.
+2026-12-20: global control room, enlarged comparisons, video samples, operational/scientific dashboards and CSV BI exports; validate live model receipts.

@@ -6,9 +6,8 @@ RUN npm install --no-audit --no-fund && npm run build
 FROM python:3.11-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 ca-certificates curl && rm -rf /var/lib/apt/lists/*
-COPY requirements.txt /app/requirements.txt
 COPY webapp/requirements.txt /app/webapp/requirements.txt
-RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt -r webapp/requirements.txt
+RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir numpy pillow gymnasium matplotlib -r webapp/requirements.txt
 RUN curl --fail --location --retry 3 --max-time 180 https://github.com/GemimaOndele/Reinforcement-Learning-Project/releases/download/scenefocus-v2-runtime-50548364859/scenefocus-v2-runtime.zip -o /tmp/runtime.zip \
     && python -m zipfile -t /tmp/runtime.zip \
     && python -m zipfile -e /tmp/runtime.zip /app/runtime \

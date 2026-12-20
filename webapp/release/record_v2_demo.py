@@ -21,7 +21,7 @@ with sync_playwright() as pw:
  expect(page.get_by_text("Clé de récupération privée",exact=True)).to_be_visible()
  page.wait_for_timeout(2500)
  page.get_by_role("button",name="Analyse").click()
- page.locator('input[type="file"]').set_input_files(str(image))
+ page.locator('input[type="file"][accept^="image/"]').set_input_files(str(image))
  # Observe actual rendered ROI windows while the NDJSON stream is being presented.
  page.evaluate("""() => {
    window.__renderedRoi = [];
@@ -96,6 +96,11 @@ with sync_playwright() as pw:
  expect(page.get_by_test_id("simulation-row")).to_have_count(6,timeout=30000)
  expect(page.get_by_test_id("simulation-launch")).to_be_enabled(timeout=30000)
  page.screenshot(path=str(out/"06-supervision.png"))
+ # Verify actual rendered dark chart contrast (WCAG luminance) and enlarged stage.
+ chart=page.locator(".sim-charts > div").first
+ contrast=chart.evaluate("""el=>{const rgb=s=>s.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});const lum=s=>rgb(s).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);const a=lum(getComputedStyle(el).backgroundColor),b=lum(getComputedStyle(el.querySelector('h4')).color);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}""")
+ assert contrast>=4.5, f"Dark charts contrast {contrast}"
+ assert page.locator(".sim-stage").bounding_box()["width"]>page.viewport_size["width"]*.8
  page.keyboard.press("Escape")
  expect(page.get_by_test_id("simulation-console")).to_have_class("sim-console")
  assert len(sim_events)==6 and all(r.ok for r in sim_events)
@@ -149,7 +154,40 @@ with sync_playwright() as pw:
   expect(page.get_by_role("table").get_by_role("row").nth(1)).to_be_visible()
   page.wait_for_timeout(1500)
  page.screenshot(path=str(out/"04-science.png"))
- page.wait_for_timeout(6000)
+ page.wait_for_timeout(2500)
+ # The global command room performs real sequential simulation, image and video inference.
+ auto_responses=[]
+ def track_auto(response):
+  if response.url.endswith("/api/analyze/live") and response.request.method=="POST": auto_responses.append(response)
+ page.on("response",track_auto)
+ page.get_by_test_id("global-supervision-toggle").click()
+ expect(page.get_by_text("Supervision intégrée",exact=True)).to_be_visible()
+ expect(page.get_by_test_id("dashboard-enhanced")).to_be_visible()
+ expect(page.get_by_test_id("video-bank-clip")).to_have_count(3)
+ page.get_by_test_id("global-auto-launch").click()
+ expect(page.get_by_text("Démonstration terminée : 6 simulations, 1 analyse et 3 images vidéo",exact=True)).to_be_visible(timeout=240000)
+ expect(page.get_by_test_id("video-completed")).to_have_text("3")
+ expect(page.get_by_test_id("video-result-row")).to_have_count(3)
+ expect(page.get_by_test_id("video-roi")).to_be_visible()
+ assert len(auto_responses)==10 and all(r.ok for r in auto_responses),f"Expected 10 actual requests, got {len(auto_responses)}"
+ for r in auto_responses:
+  events=[json.loads(line) for line in r.text().splitlines() if line.strip()]
+  assert events[0]["type"]=="started" and events[-1]["type"]=="complete" and events[-1]["analysis"]["result"]["focused"]
+ page.locator("#supervision-simulation .sim-stage").scroll_into_view_if_needed()
+ page.screenshot(path=str(out/"08-global-supervision.png"))
+ page.get_by_test_id("video-roi").scroll_into_view_if_needed()
+ page.screenshot(path=str(out/"09-video-analysis.png"))
+ with page.expect_download() as video_download:
+  page.get_by_test_id("video-studio").get_by_role("button",name="Exporter JSON").click()
+ video_download.value.save_as(out/"demo-video-observations.json")
+ observations=json.loads((out/"demo-video-observations.json").read_text(encoding="utf-8"))
+ assert len(observations["frames"])==3
+ assert [x["timestamp_seconds"] for x in observations["frames"]]==sorted({x["timestamp_seconds"] for x in observations["frames"]})
+ for frame,resp in zip(observations["frames"],auto_responses[-3:]):
+  server=json.loads(resp.text().strip().splitlines()[-1])["analysis"]
+  assert frame["analysis"]["result"]==server["result"]
+ page.remove_listener("response",track_auto)
+ page.wait_for_timeout(1500)
  video=page.video; context.close(); raw_video=Path(video.path()); browser.close()
 mp4=out/"SceneFocus_AI_Demonstration.mp4"
 subprocess.run(["ffmpeg","-y","-i",str(raw_video),"-an","-c:v","libx264","-pix_fmt","yuv420p","-crf","23","-movflags","+faststart",str(mp4)],check=True)
@@ -157,5 +195,5 @@ duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","
 if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
 analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
 if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
-(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"analysis_gallery_verified":True,"supervision_mode":True,"real_roi_replay_verified":True,"simulation_cases":len(simulation)},indent=2),encoding="utf-8")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"analysis_gallery_verified":True,"supervision_mode":True,"real_roi_replay_verified":True,"simulation_cases":len(simulation),"global_supervision_verified":True,"video_samples_verified":len(observations["frames"]),"chart_contrast_ratio":contrast},indent=2),encoding="utf-8")
 print(f"Demo written: {mp4} ({duration:.1f}s)")

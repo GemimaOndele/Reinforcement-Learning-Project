@@ -59,18 +59,18 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:t
 .sim-launch .sim-display,.supervision-controls .sim-display{background:transparent;color:#cde9e6;border:1px solid #5b7d83;min-height:36px;font-size:11px;padding:7px 10px}
 .sim-launch .sim-cinematic{background:#e2f5ee;color:#12382d;min-height:36px;font-size:11px;padding:7px 10px}
 .supervision-mode{position:fixed;inset:0;z-index:1000;background:#0d1924;overflow:auto;padding:20px;align-content:start;color:#d9ecee;overscroll-behavior:contain}
-.supervision-mode .sim-top{border-radius:8px;padding:16px 20px}
+:is(.supervision-mode,.supervision-embedded) .sim-top{border-radius:8px;padding:16px 20px}
 .supervision-mode .sim-grid{grid-template-columns:clamp(170px,15vw,260px) minmax(0,1fr) clamp(170px,15vw,250px)}
-.supervision-mode .sim-stage{min-height:min(65vh,680px)}
-.supervision-mode .sim-views{align-items:center;min-height:0;padding:16px 0}
-.supervision-mode .sim-library,.supervision-mode .sim-metrics,.supervision-mode .sim-results{background:#162b38;color:#dfedef;border-color:#34515c}
-.supervision-mode .sim-library small,.supervision-mode .sim-metrics small,.supervision-mode .sim-results small,.supervision-mode .sim-results p{color:#aac0c7}
-.supervision-mode .sim-stat strong{color:#d8fff4}.supervision-mode .sim-stat{border-color:#34515c}
-.supervision-mode .sim-thumb,.supervision-mode .scenario-pills button{background:#213b49;color:#dcebef;border-color:#47616a}
-.supervision-mode .sim-thumb.picked,.supervision-mode .scenario-pills button.picked{background:#1e5049;border-color:#55d5b9;color:#e3fff6}
-.supervision-mode .sim-select,.supervision-mode .sim-results a{color:#93e9d8}
+:is(.supervision-mode,.supervision-embedded) .sim-stage{min-height:min(65vh,680px)}
+:is(.supervision-mode,.supervision-embedded) .sim-views{align-items:center;min-height:0;padding:16px 0}
+:is(.supervision-mode,.supervision-embedded) .sim-library,:is(.supervision-mode,.supervision-embedded) .sim-metrics,:is(.supervision-mode,.supervision-embedded) .sim-results{background:#162b38;color:#dfedef;border-color:#34515c}
+:is(.supervision-mode,.supervision-embedded) .sim-library small,:is(.supervision-mode,.supervision-embedded) .sim-metrics small,:is(.supervision-mode,.supervision-embedded) .sim-results small,:is(.supervision-mode,.supervision-embedded) .sim-results p{color:#aac0c7}
+:is(.supervision-mode,.supervision-embedded) .sim-stat strong{color:#d8fff4}:is(.supervision-mode,.supervision-embedded) .sim-stat{border-color:#34515c}
+:is(.supervision-mode,.supervision-embedded) .sim-thumb,:is(.supervision-mode,.supervision-embedded) .scenario-pills button{background:#213b49;color:#dcebef;border-color:#47616a}
+:is(.supervision-mode,.supervision-embedded) .sim-thumb.picked,:is(.supervision-mode,.supervision-embedded) .scenario-pills button.picked{background:#1e5049;border-color:#55d5b9;color:#e3fff6}
+:is(.supervision-mode,.supervision-embedded) .sim-select,:is(.supervision-mode,.supervision-embedded) .sim-results a{color:#93e9d8}
 .supervision-mode th{background:#26414d;color:#dcf4f4}.supervision-mode td{border-color:#34515c}.supervision-mode tbody tr:hover{background:#24404c}
-.supervision-mode .sim-chart-row{color:#d5e8eb}
+:is(.supervision-mode,.supervision-embedded) .sim-chart-row{color:#d5e8eb}
 .supervision-readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .supervision-readout>div{background:#172f3b;border:1px solid #37525b;border-radius:6px;padding:9px;min-width:0}
 .supervision-readout small{display:block;color:#9eb8bf;font-size:10px;margin-bottom:4px}
@@ -81,12 +81,12 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:t
 .supervision-queue{display:grid;gap:5px;max-height:250px;overflow:auto;font-size:11px}
 .supervision-queue h3{margin:4px 0}.supervision-queue>div{display:grid;grid-template-columns:15px 1fr;gap:5px;padding:4px 0;color:#7a9296}.supervision-queue>div small{display:block;font-size:9px}
 .supervision-queue .queue-active{color:#087e75;font-weight:bold}.supervision-queue .queue-done{color:#14856b}
-.supervision-mode .supervision-queue .queue-active,.supervision-mode .supervision-queue .queue-done{color:#9fe9d5}
+:is(.supervision-mode,.supervision-embedded) .supervision-queue .queue-active,:is(.supervision-mode,.supervision-embedded) .supervision-queue .queue-done{color:#9fe9d5}
 .sim-roi{transition: left .55s cubic-bezier(.22,.75,.2,1),top .55s cubic-bezier(.22,.75,.2,1),width .55s cubic-bezier(.22,.75,.2,1),height .55s cubic-bezier(.22,.75,.2,1)}
 .sim-crop img{transition:left .55s cubic-bezier(.22,.75,.2,1),top .55s cubic-bezier(.22,.75,.2,1),width .55s cubic-bezier(.22,.75,.2,1)}
 .sim-review{min-height:30px;font-size:11px;padding:5px 9px}
-@media(max-width:1100px){.supervision-mode .sim-grid{grid-template-columns:170px minmax(0,1fr)}.supervision-mode .sim-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
-@media(max-width:700px){.supervision-mode{padding:10px}.supervision-mode .sim-grid{grid-template-columns:1fr}.supervision-mode .sim-views{grid-template-columns:1fr}.supervision-mode .sim-top{flex-wrap:wrap}.supervision-actions{justify-content:flex-start}.supervision-readout{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){.supervision-mode .sim-grid{grid-template-columns:170px minmax(0,1fr)}:is(.supervision-mode,.supervision-embedded) .sim-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+@media(max-width:700px){.supervision-mode{padding:10px}.supervision-mode .sim-grid{grid-template-columns:1fr}:is(.supervision-mode,.supervision-embedded) .sim-views{grid-template-columns:1fr}:is(.supervision-mode,.supervision-embedded) .sim-top{flex-wrap:wrap}.supervision-actions{justify-content:flex-start}.supervision-readout{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.sim-roi,.sim-crop img{transition:none!important}}
 .analysis-gallery{margin:0 0 12px;padding:12px;background:#f4f8fa;border:1px solid #dce5eb;border-radius:9px}
 .analysis-gallery-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.analysis-gallery-head span{font-size:11px;color:#526174}
@@ -94,6 +94,37 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:t
 .analysis-gallery-card{display:grid;gap:5px;text-align:left;background:#fff;color:#203746;border:1px solid #d2dfe4;padding:5px;font-size:11px;min-height:0}.analysis-gallery-card img{width:100%;height:auto;aspect-ratio:1.75;object-fit:cover;border-radius:4px}.analysis-gallery-card small{font-size:9px;padding:0 3px}.analysis-gallery-card span{padding:0 3px;font-weight:650}.analysis-gallery-card.selected{border-color:#087e75;box-shadow:0 0 0 1px #087e75;background:#e3f7ef}.analysis-gallery-card:disabled{opacity:.7}
 @media(max-width:700px){.analysis-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* Maintain readable chart labels in the dark supervision workspace. */
-.supervision-mode .sim-charts>div{background:#203b49;border-color:#47616a;color:#e3f2f4}
-.supervision-mode .sim-charts progress,.supervision-mode .sim-charts progress::-webkit-progress-bar{background:#354f5b}
-.supervision-mode .sim-charts h4,.supervision-mode .sim-chart-row b{color:#e3f2f4}
+:is(.supervision-mode,.supervision-embedded) .sim-charts>div{background:#203b49;border-color:#47616a;color:#e3f2f4}
+:is(.supervision-mode,.supervision-embedded) .sim-charts progress,:is(.supervision-mode,.supervision-embedded) .sim-charts progress::-webkit-progress-bar{background:#354f5b}
+:is(.supervision-mode,.supervision-embedded) .sim-charts h4,:is(.supervision-mode,.supervision-embedded) .sim-chart-row b{color:#e3f2f4}
+
+/* Integrated control room: comparison is the focal point on wide and small displays. */
+.global-header-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.global-supervision{display:block;background:#0d1924;color:#e3eff4;min-height:100vh;--text:#e3eff4;--muted:#a9c2ce;--line:#385461;--accent:#158b7b}
+.global-supervision>aside{display:none}.global-supervision main{max-width:none;padding:18px 24px 40px}
+.global-supervision header{position:sticky;top:0;z-index:5;background:#0d1924;padding:12px 0;margin-bottom:12px;border-color:#385461}
+.global-supervision .header-chip{background:#203b49;color:#e3eff4;border-color:#47616a}
+.global-command{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border:1px solid #385461;background:#142b36;border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.global-command-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.global-command-actions a{color:#93e9d8;padding:8px 6px}
+.global-supervision #supervision-simulation,.global-supervision #supervision-analysis,.global-supervision #supervision-kpis,.global-supervision #supervision-video{scroll-margin-top:100px;margin-bottom:20px}
+.supervision-embedded{color:#d9ecee}.supervision-embedded .sim-top{padding:16px 20px}
+:is(.supervision-mode,.supervision-embedded) .sim-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+:is(.supervision-mode,.supervision-embedded) .sim-stage{grid-column:1/-1;grid-row:1;min-height:0}
+:is(.supervision-mode,.supervision-embedded) .sim-library{grid-column:1}
+:is(.supervision-mode,.supervision-embedded) .sim-metrics{grid-column:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(.supervision-mode,.supervision-embedded) .sim-metrics h3,:is(.supervision-mode,.supervision-embedded) .sim-metrics>small,:is(.supervision-mode,.supervision-embedded) .supervision-queue{grid-column:1/-1}
+:is(.supervision-mode,.supervision-embedded) .sim-views{align-items:center;gap:12px}
+:is(.supervision-mode,.supervision-embedded) .sim-gallery{grid-template-columns:repeat(6,minmax(0,1fr))}
+:is(.supervision-mode,.supervision-embedded) .sim-views figure{max-width:100%;width:100%;margin:0}
+:is(.supervision-mode,.supervision-embedded) .sim-stage .sim-views{min-height:0}
+:is(.supervision-mode,.supervision-embedded) .sim-chart-row,:is(.supervision-mode,.supervision-embedded) .sim-charts small{color:#c6dce4}
+.global-supervision .panel,.global-supervision .analysis-grid .studio{background:#162b38;color:#e3eff4;border-color:#385461}
+.global-supervision .analysis-gallery,.global-supervision .upload-row,.global-supervision .diagnostic,.global-supervision .predictions article,.global-supervision .trace-status{background:#203b49;border-color:#47616a;color:#e3eff4}
+.global-supervision .analysis-gallery-card{background:#203b49;color:#e3eff4;border-color:#47616a}.global-supervision .analysis-gallery-card.selected{background:#1e5049;color:#e3fff6;border-color:#55d5b9}
+.global-supervision .analysis-gallery-head span,.global-supervision small,.global-supervision .region-coordinate,.global-supervision .controls,.global-supervision .viewer-footer{color:#b6cdd6}.global-supervision .timeline li.selected button{background:#1e5049}
+.global-supervision .comparison-workbench .viewer,.analysis-expanded .comparison-workbench .viewer{height:auto;min-height:clamp(340px,42vw,650px)}
+.analysis-zoom-button{background:#e8f4f3;color:#075b54;min-height:34px;font-size:12px;padding:8px 12px}.global-supervision .analysis-zoom-button{background:#234d50;color:#d7f8f2}
+.analysis-expanded{position:fixed;inset:0;z-index:1001;background:#0d1924;overflow:auto;align-content:start;padding:20px}
+.analysis-expanded .studio{grid-column:1/-1}.analysis-expanded .comparison-workbench{padding:14px}
+@media(max-width:850px){.global-supervision main{padding:12px}.global-supervision header{position:static}.global-header-actions .header-chip{display:none}:is(.supervision-mode,.supervision-embedded) .sim-grid{grid-template-columns:1fr}:is(.supervision-mode,.supervision-embedded) .sim-library,:is(.supervision-mode,.supervision-embedded) .sim-metrics{grid-column:1}:is(.supervision-mode,.supervision-embedded) .sim-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.analysis-expanded{padding:8px}.global-supervision .comparison-workbench .viewer,.analysis-expanded .comparison-workbench .viewer{min-height:240px}}

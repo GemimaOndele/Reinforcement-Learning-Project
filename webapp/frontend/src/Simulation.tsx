@@ -11,7 +11,7 @@ const actionNames:Record<string,string>={reset:'Fenêtre initiale',down:'Vers le
 const percent=(n:number)=>Math.round(n*100)+' %';
 const sleep=(ms:number)=>new Promise<void>(resolve=>window.setTimeout(resolve,ms));
 
-export default function Simulation({mode,onResult}:{mode:string;onResult:(a:Analysis)=>void}){
+export default function Simulation({mode,onResult,embedded=false,autoStartToken=0,onFinished,onRunningChange}:{mode:string;onResult:(a:Analysis)=>void;embedded?:boolean;autoStartToken?:number;onFinished?:(success:boolean)=>void;onRunningChange?:(running:boolean)=>void}){
  const [gallery,setGallery]=useState<Sample[]>([]),[selected,setSelected]=useState<string[]>([]),[scenarios,setScenarios]=useState<string[]>(['original','blur','bright']),[running,setRunning]=useState(false),[error,setError]=useState(''),[phase,setPhase]=useState('Prêt'),[trials,setTrials]=useState<Trial[]>([]),[current,setCurrent]=useState<{image:Sample;scenario:Scenario;preview:string}|null>(null),[frames,setFrames]=useState<Frame[]>([]),[size,setSize]=useState<{width:number;height:number}|null>(null),[baseline,setBaseline]=useState<Prediction|null>(null),[activeResult,setActiveResult]=useState<Analysis|null>(null),[position,setPosition]=useState(0),[total,setTotal]=useState(0);
  const stop=useRef(false),urls=useRef<string[]>([]),busyRef=useRef(false);
  const [supervision,setSupervision]=useState(false),[replayIndex,setReplayIndex]=useState<number|null>(null),[replaying,setReplaying]=useState(false),[speed,setSpeed]=useState(1);
@@ -22,11 +22,16 @@ export default function Simulation({mode,onResult}:{mode:string;onResult:(a:Anal
  useEffect(()=>{if(!replaying||replayIndex===null)return;if(replayIndex>=frames.length-1){setReplaying(false);return}const timer=window.setTimeout(()=>setReplayIndex(i=>i===null?null:i+1),900/speed);return()=>window.clearTimeout(timer)},[replaying,replayIndex,frames.length,speed]);
  useEffect(()=>{let mounted=true;fetch('/api/gallery').then(r=>{if(!r.ok)throw Error('Galerie indisponible');return r.json()}).then(x=>{if(mounted){setGallery(x.images);setSelected(x.images.slice(0,1).map((i:Sample)=>i.id));if(!x.images.length)setError('Aucune image disponible.')}}).catch(e=>{if(mounted)setError(String(e))});return()=>{mounted=false;stop.current=true;urls.current.forEach(URL.revokeObjectURL)}},[]);
  function toggle<T>(set:React.Dispatch<React.SetStateAction<T[]>>,value:T){set(a=>a.includes(value)?a.filter(x=>x!==value):[...a,value])}
- async function launch(){
-  if(busyRef.current||!selected.length||!scenarios.length||mode!=='full')return;
+ async function launch(automatic=false){
+  const selection=automatic?gallery.slice(0,2).map(i=>i.id):selected;
+  const scenarioSelection=automatic?['original','blur','bright']:scenarios;
+  if(busyRef.current||!selection.length||!scenarioSelection.length||mode!=='full')return;
+  if(automatic){setSelected(selection);setScenarios(scenarioSelection)}
+  let success=false;
+  onRunningChange?.(true);
   busyRef.current=true;stop.current=false;setReplayIndex(null);setReplaying(false);setRunning(true);setError('');setTrials([]);setPosition(0);setCurrent(null);setFrames([]);setActiveResult(null);setBaseline(null);setSize(null);
   urls.current.forEach(URL.revokeObjectURL);urls.current=[];
-  const samples=gallery.filter(i=>selected.includes(i.id)),cases=conditions.filter(c=>scenarios.includes(c.id));
+  const samples=gallery.filter(i=>selection.includes(i.id)),cases=conditions.filter(c=>scenarioSelection.includes(c.id));
   setTotal(samples.length*cases.length);
   try{
    for(const image of samples){for(const scenario of cases){
@@ -51,9 +56,11 @@ export default function Simulation({mode,onResult}:{mode:string;onResult:(a:Anal
     if(!result)throw Error('Flux interrompu avant le résultat');
     const a:Analysis=result;setTrials(old=>[...old,{image,scenario,analysis:a,preview}]);onResult(a);setPosition(p=>p+1);if(!stop.current)await sleep(850/speedRef.current)
    }}
-   if(!stop.current)setPhase('Simulation terminée');
-  }catch(e){setError(String(e));setPhase('Simulation interrompue')}finally{if(stop.current)setPhase('Simulation arrêtée');setRunning(false);busyRef.current=false}
+   if(!stop.current){setPhase('Simulation terminée');success=true;}
+  }catch(e){setError(String(e));setPhase('Simulation interrompue')}finally{if(stop.current)setPhase('Simulation arrêtée');setRunning(false);busyRef.current=false;onRunningChange?.(false);onFinished?.(success)}
  }
+ const autoSeen=useRef(0);
+ useEffect(()=>{if(autoStartToken>autoSeen.current&&gallery.length&&mode==='full'){autoSeen.current=autoStartToken;void launch(true)}},[autoStartToken,gallery.length,mode]);
  const latest=frames[replayIndex===null?frames.length-1:replayIndex],isFinal=replayIndex===null||replayIndex===frames.length-1,box=(isFinal?activeResult?.result.final_window:undefined)??latest?.window_xyxy;
  function review(t:Trial){setReplaying(false);setCurrent({image:t.image,scenario:t.scenario,preview:t.preview});setSize({width:t.analysis.width,height:t.analysis.height});setBaseline(t.analysis.result.baseline);setActiveResult(t.analysis);setFrames(t.analysis.result.trajectory);setReplayIndex(0);setPhase('Relecture des décisions enregistrées');setReplaying(true);document.querySelector('.sim-stage')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
  const queue=gallery.filter(i=>selected.includes(i.id)).flatMap(image=>conditions.filter(c=>scenarios.includes(c.id)).map(scenario=>({image,scenario})));
@@ -62,8 +69,8 @@ export default function Simulation({mode,onResult}:{mode:string;onResult:(a:Anal
  const mean=(values:number[])=>values.length?(values.reduce((a,b)=>a+b,0)/values.length).toFixed(1):'—';
  const agreement=trials.filter(t=>t.analysis.result.baseline.label===t.analysis.result.focused?.label).length;
  const baselineFor=(t:Trial)=>trials.find(x=>x.image.id===t.image.id&&x.scenario.id==='original');
- return <div className={'sim-console'+(supervision?' supervision-mode':'')} data-testid="simulation-console" role={supervision?'region':undefined} aria-label={supervision?'Centre de supervision agrandi':undefined}>
-  <section className="sim-top"><div><div className="sim-eyebrow"><span className={running?'pulse-dot':'idle-dot'}/> {running?'MOTEUR EN DIRECT':'CENTRE DE SIMULATION'}</div><h2>Centre de supervision visuelle</h2><p>Choisissez les scènes et les perturbations. Le moteur exécute automatiquement chaque comparaison avec les modèles entraînés.</p></div><div className="sim-launch"><div className="supervision-actions">{supervision?<button ref={closeRef} type="button" className="sim-display" onClick={()=>setSupervision(false)}>Quitter le plein écran · Échap</button>:<button className="sim-display" type="button" onClick={openSupervision}>Agrandir la supervision</button>}<button data-testid="simulation-cinematic" className="sim-cinematic" disabled={running||mode!=='full'||!selected.length||!scenarios.length} onClick={()=>{if(!supervision)openSupervision();void launch()}}>▶ Démonstration plein écran</button></div><button data-testid="simulation-launch" disabled={running||mode!=='full'||!selected.length||!scenarios.length} onClick={launch}>{running?'Simulation en cours…':'▶ Lancer la simulation'}</button>{running&&<button className="sim-stop" onClick={()=>{stop.current=true;setPhase('Arrêt après la scène en cours')}}>Arrêter après la scène</button>}</div></section>
+ return <div className={'sim-console'+(supervision?' supervision-mode':embedded?' supervision-embedded':'')} data-testid="simulation-console" role={supervision?'region':undefined} aria-label={supervision?'Centre de supervision agrandi':undefined}>
+  <section className="sim-top"><div><div className="sim-eyebrow"><span className={running?'pulse-dot':'idle-dot'}/> {running?'MOTEUR EN DIRECT':'CENTRE DE SIMULATION'}</div><h2>Centre de supervision visuelle</h2><p>Choisissez les scènes et les perturbations. Le moteur exécute automatiquement chaque comparaison avec les modèles entraînés.</p></div><div className="sim-launch"><div className="supervision-actions">{supervision?<button ref={closeRef} type="button" className="sim-display" onClick={()=>setSupervision(false)}>Quitter le plein écran · Échap</button>:<button className="sim-display" type="button" onClick={openSupervision}>Agrandir la supervision</button>}<button data-testid="simulation-cinematic" className="sim-cinematic" disabled={running||mode!=='full'||!selected.length||!scenarios.length} onClick={()=>{if(!supervision)openSupervision();void launch()}}>▶ Démonstration plein écran</button></div><button data-testid="simulation-launch" disabled={running||mode!=='full'||!selected.length||!scenarios.length} onClick={()=>void launch()}>{running?'Simulation en cours…':'▶ Lancer la simulation'}</button>{running&&<button className="sim-stop" onClick={()=>{stop.current=true;setPhase('Arrêt après la scène en cours')}}>Arrêter après la scène</button>}</div></section>
   <div className="sim-grid">
    <section className="sim-library"><div className="sim-heading"><h3>Banque d’images</h3><span>{selected.length}/{gallery.length}</span></div><div className="sim-gallery">{gallery.map(i=><button type="button" key={i.id} disabled={running} aria-pressed={selected.includes(i.id)} className={'sim-thumb '+(selected.includes(i.id)?'picked':'')} onClick={()=>toggle(setSelected,i.id)}><img src={i.url} alt={i.label}/><span>{i.label}<small>{i.source?.includes('synthétique')?'Synthétique':'Intel · test'}</small></span><b>{selected.includes(i.id)?'✓':'+'}</b></button>)}</div><button className="sim-select" disabled={running||!gallery.length} onClick={()=>setSelected(selected.length===gallery.length?[]:gallery.map(i=>i.id))}>{selected.length===gallery.length?'Tout désélectionner':'Sélectionner toutes les images'}</button>
     <div className="sim-heading"><h3>Scénarios</h3><span>{scenarios.length}</span></div><div className="scenario-pills">{conditions.map(c=><button key={c.id} disabled={running} aria-pressed={scenarios.includes(c.id)} className={scenarios.includes(c.id)?'picked':''} onClick={()=>toggle(setScenarios,c.id)}>{c.label}</button>)}</div><small>Galerie incluse : scènes synthétiques originales ; images Intel disponibles si le jeu de données est installé. Les perturbations sont appliquées aux pixels réellement transmis au CNN et à REINFORCE.</small>

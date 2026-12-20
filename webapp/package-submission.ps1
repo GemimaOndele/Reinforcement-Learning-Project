@@ -51,7 +51,7 @@ try {
      if (!(Test-Path -LiteralPath $source -PathType Leaf) -or (Get-Item -LiteralPath $source).Length -eq 0) { throw "Missing demo evidence: $name" }
      Copy-Item -LiteralPath $source -Destination $evidence
    }
-   foreach ($name in @('05-simulation.png','06-supervision.png','07-analysis-gallery.png','08-global-supervision.png','09-video-analysis.png','demo-video-observations.json','demo-simulation.json')) {
+   foreach ($name in @('05-simulation.png','06-supervision.png','07-analysis-gallery.png','08-global-supervision.png','09-video-analysis.png','demo-video-observations.json','demo-simulation.json','real-video-provenance.json','mumbai-street.webm','aberffraw-beach.webm')) {
      $source = Join-Path $DemoEvidence $name
      if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination $evidence }
    }

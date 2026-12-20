@@ -181,7 +181,7 @@ else:
 if (a.screenshots/"09-video-analysis.png").is_file() and (a.screenshots/"demo-video-observations.json").is_file():
  story.append(PageBreak())
  head("Annexe B (suite) — Supervision multimédia")
- para("Extension applicative : le centre de supervision global enchaîne six essais, une analyse d’image et trois images extraites d’un clip. Les trois clips de cinq secondes sont des mouvements de caméra générés à partir des scènes synthétiques ; l’utilisateur peut importer une vidéo personnelle. Il ne s’agit pas de suivi temporel ni de détection vidéo continue. Le tableau de bord distingue les mesures réelles de session des mesures R4 par seed et propose deux exports CSV pour une importation BI, sans connexion Looker revendiquée.", "SFSmall")
+ para("Extension applicative : le centre de supervision global enchaîne six essais, une analyse d’image et trois images extraites d’un clip. Les trois clips de cinq secondes sont des mouvements de caméra générés à partir des scènes synthétiques ; l’utilisateur peut importer une vidéo personnelle. Il ne s’agit pas de suivi temporel ni de détection vidéo continue. Le tableau de bord distingue les mesures réelles de session des mesures R4 par seed et propose deux exports CSV pour une importation BI. Un rapport Data Studio externe a été validé sur le run 50548364859 ; voir annexe E.", "SFSmall")
  if (a.screenshots/"08-global-supervision.png").is_file():
   demo_figure(a.screenshots/"08-global-supervision.png",225)
   para("Centre de supervision global : capture de la recette automatisée.", "SFSmall")
@@ -235,6 +235,14 @@ for title, rows in (("Annexe C — Répartition R1 / R2",task_rows[:15]),("Annex
  ],[91,131,64,179])
  para("Une tâche « Terminé » correspond à une issue close lors du relevé. Une tâche encore ouverte n'est pas déclarée achevée, même lorsqu'un résultat intégré est disponible. La clôture de PR et la soumission officielle restent distinctes de la validation des expériences.", "SFSmall")
 
+story.append(PageBreak())
+head("Annexe E — Business intelligence et cloud")
+para("Un rapport Google Data Studio a été créé et testé le 20/12/2026 avec les résultats R4 du run 50548364859. Le rapport utilise un import CSV natif, indépendant de la version applicative et de BigQuery.")
+para('<link href="https://datastudio.google.com/reporting/d5f10850-0603-462a-89d8-0ea1784f7949/page/EmqFG" color="#087f78">Ouvrir SceneFocus AI — Évaluation scientifique R4</link> (accès selon les droits Google du propriétaire).')
+table([["Indicateur","Preuve"],["162 observations","13 conditions ; 6 méthodes au total ; 3 seeds. Chaque ligne représente une évaluation sur les mêmes 3 000 images."],["Filtre clean","18 résultats ; réinitialisation : 162 résultats."],["Mesures","Accuracy, F1 macro, latence en ms et nombre moyen d'appels CNN."],["Reproductibilité","docs/bi/export_r4_bi.py ; CSV et schéma BigQuery dans docs/bi/."],["BigQuery","Schéma et requêtes préparés ; aucune table distante ni connexion native validée. Console HTTP 403 et facturation requise pour le connecteur Data Studio."]],[100,365])
+para("Les métriques sont des fractions de 0 à 1. Ne pas additionner les effectifs de test répétés ; comparer à condition identique et utiliser des moyennes entre seeds. L'oracle est un plafond théorique, non un modèle de production. Les latences R4 ne sont pas celles de Render.")
+para("Aucun projet GCP tiers, notamment Yadeli, n'a été modifié. Aucun coût cloud supplémentaire n'a été engagé. Le code de préparation BigQuery est fourni pour faciliter la connexion ultérieure à un projet SceneFocus dédié et explicitement autorisé.")
+para("Références : <link href='https://docs.cloud.google.com/data-studio/connect-to-google-bigquery' color='#087f78'>documentation Google du connecteur BigQuery</link> ; <link href='https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/50548364859' color='#087f78'>exécution scientifique source</link>.")
 def footer(canvas,doc):
  canvas.saveState(); canvas.setStrokeColor(colors.HexColor("#c8d6df")); canvas.line(48,40,548,40)
  canvas.setFont("Helvetica",7.5); canvas.setFillColor(colors.HexColor("#43566a")); canvas.drawString(48,27,"SceneFocus AI · Rapport V2 · provenance SHA-256"); canvas.drawRightString(548,27,str(doc.page)); canvas.restoreState()

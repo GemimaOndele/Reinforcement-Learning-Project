@@ -8,3 +8,4 @@ Interactive batch simulation: real curated scenes, original/blur/brightness and 
 2026-12-20: correct chart contrast in immersive mode after live visual review.
 2026-12-20: global control room, enlarged comparisons, video samples, operational/scientific dashboards and CSV BI exports; validate live model receipts.
 2026-12-20: explicit multimedia evidence annex and PDF validation; retain all deliverables.
+2026-12-20: add verified Data Studio annex and offline BigQuery schema/queries; regenerate submission from existing scientific run.

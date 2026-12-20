@@ -60,6 +60,14 @@ jobs:
           PY
       - name: Verify scientific provenance and diversity gate
         run: python webapp/release/verify_v2_release.py "$ARTIFACT_ROOT"
+      - name: Verify reproducible BI snapshot
+        run: |
+          if [ "$SCIENTIFIC_RUN_ID" = "50548364859" ]; then
+            python docs/bi/export_r4_bi.py "$ARTIFACT_ROOT" /tmp/scenefocus-bi.csv --run-id "$SCIENTIFIC_RUN_ID"
+            cmp /tmp/scenefocus-bi.csv docs/bi/SceneFocus_R4_scientific.csv
+          else
+            echo "BI snapshot documents the historical run 50548364859; no replacement claimed."
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -115,6 +123,7 @@ jobs:
           assert "Analyse vidéo" in annex, "Missing multimedia evidence annex"
           for name in ("08-global-supervision.png", "09-video-analysis.png", "demo-video-observations.json"):
               assert (Path("delivery/demo") / name).stat().st_size > 0
+          assert any("Annexe E" in page.extract_text() and "BigQuery" in page.extract_text() for page in reader.pages), "Missing BI annex"
           assert all(page.extract_text().strip() for page in reader.pages)
           PY
       - name: Assemble and verify source + evidence ZIP

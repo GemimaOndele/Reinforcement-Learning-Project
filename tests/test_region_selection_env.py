@@ -476,3 +476,34 @@ def test_terminal_bonus_requires_improvement_over_full_image():
     assert terminated and not truncated
     assert info["best_score"] > info["baseline_score"]
     assert reward > -0.01
+
+
+@pytest.mark.parametrize("ratio", [0.75, 1.0])
+def test_manifest_factory_forwards_initial_window_ratio(tmp_path, ratio):
+    import csv
+    from PIL import Image
+    from src.environment import create_env_from_manifest
+
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    rows = []
+    for index, name in enumerate(names):
+        image_path = tmp_path / f"{name}.png"
+        Image.fromarray(np.full((100, 200, 3), index, dtype=np.uint8)).save(image_path)
+        rows.append({"filepath": image_path.name, "label": name, "split": "validation"})
+    manifest = tmp_path / "manifest.csv"
+    with manifest.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    env = create_env_from_manifest(
+        tmp_path, manifest, classifier=FixedClassifier(),
+        split="validation", initial_window_ratio=ratio,
+    )
+    try:
+        _, info = env.reset(seed=42, options={"image_index": 0})
+        x0, y0, x1, y1 = info["window_xyxy"]
+        assert x1 - x0 == round(200 * ratio)
+        assert y1 - y0 == round(100 * ratio)
+    finally:
+        env.close()

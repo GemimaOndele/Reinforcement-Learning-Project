@@ -123,7 +123,7 @@ def test_manifest_writes_reproducible_duplicate_audit(tmp_path):
 
     classes = ["buildings", "forest", "glacier", "mountain", "sea", "street"]
     for index, name in enumerate(classes):
-        for variant in range(4):
+        for variant in range(5):
             make_image(tmp_path / "seg_train" / name / f"unique_{variant}.jpg")
         make_image(tmp_path / "seg_test" / name / "test.jpg")
 

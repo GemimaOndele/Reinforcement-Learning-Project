@@ -12,3 +12,5 @@ Interactive batch simulation: real curated scenes, original/blur/brightness and 
 
 2026-12-20: regenerate PDF and ZIP with verified native BigQuery source and Data Studio dashboard (162 rows, 54 groups).
 2026-12-20 regenerate final submission: automatic follow scroll, licensed actual videos, verified media provenance.
+
+2026-12-20: rerun delivery after restoring generated catalog source; actual browser demo and PDF were successful.

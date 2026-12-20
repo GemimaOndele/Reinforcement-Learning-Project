@@ -96,7 +96,7 @@ para("Ce rapport décrit les résultats observés sans masquer les conditions o�
 story.append(PageBreak())
 head("7. Application React / FastAPI — recette réelle")
 para("Captures du navigateur réalisées avec les checkpoints gelés et PostgreSQL dans la CI, sans maquette ni résultats simulés.")
-for filename, caption in (("01-dashboard.png","Tableau de bord"),("02-analysis.png","Analyse réelle et comparaison CNN / REINFORCE"),("03-history.png","Historique privé et export"),("04-science.png","Laboratoire R4")):
+for filename, caption in (("01-dashboard.png","Tableau de bord"),("02-analysis.png","Comparaison visuelle synchronisée : image entière et véritable région REINFORCE"),("03-history.png","Historique privé et export"),("04-science.png","Laboratoire R4")):
  path=a.screenshots/filename
  if not path.is_file(): raise FileNotFoundError(path)
  from PIL import Image as PIL

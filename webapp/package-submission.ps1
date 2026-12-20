@@ -51,6 +51,8 @@ try {
      if (!(Test-Path -LiteralPath $source -PathType Leaf) -or (Get-Item -LiteralPath $source).Length -eq 0) { throw "Missing demo evidence: $name" }
      Copy-Item -LiteralPath $source -Destination $evidence
    }
+   $renderedRoi = Join-Path $DemoEvidence 'demo-rendered-roi.json'
+   if (Test-Path -LiteralPath $renderedRoi -PathType Leaf) { Copy-Item -LiteralPath $renderedRoi -Destination $evidence }
  }
  Set-Content -LiteralPath (Join-Path $stage 'CODE_COMMIT.txt') -Value $sha
  $run | Add-Member -NotePropertyName packagedCodeSha -NotePropertyValue $sha

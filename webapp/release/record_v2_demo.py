@@ -22,6 +22,17 @@ with sync_playwright() as pw:
  page.wait_for_timeout(2500)
  page.get_by_role("button",name="Analyse").click()
  page.locator('input[type="file"]').set_input_files(str(image))
+ # Observe actual rendered ROI windows while the NDJSON stream is being presented.
+ page.evaluate("""() => {
+   window.__renderedRoi = [];
+   const capture = () => {
+     const crop = document.querySelector('[data-testid="region-crop"]');
+     const value = crop?.getAttribute('data-window');
+     if (value) window.__renderedRoi.push(JSON.parse(value));
+   };
+   window.__roiObserver = new MutationObserver(capture);
+   window.__roiObserver.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['data-window']});
+ }""")
  with page.expect_response(lambda response: response.url.endswith("/api/analyze/live") and response.request.method=="POST", timeout=180000) as stream_response:
   page.get_by_role("button",name="Analyser").click(timeout=30000)
  response=stream_response.value
@@ -33,6 +44,17 @@ with sync_playwright() as pw:
  live_frames=[event["frame"] for event in event_rows if event["type"]=="frame"]
  assert live_frames and live_frames==event_rows[-1]["analysis"]["result"]["trajectory"]
  expect(page.locator(".timeline li")).to_have_count(len(live_frames))
+ expect(page.get_by_test_id("original-view")).to_be_visible()
+ expect(page.get_by_test_id("focused-view")).to_be_visible()
+ crop=page.get_by_test_id("region-crop")
+ expect(crop).to_be_visible()
+ final_window=event_rows[-1]["analysis"]["result"]["final_window"]
+ assert json.loads(crop.get_attribute("data-window"))==final_window, "Displayed crop differs from final ROI"
+ rendered=page.evaluate("() => { window.__roiObserver.disconnect(); return window.__renderedRoi; }")
+ for frame in live_frames:
+  assert frame["window_xyxy"] in rendered, f"Real frame never rendered: {frame}"
+ assert page.get_by_test_id("original-view").locator("img").get_attribute("src")==crop.locator("img").get_attribute("src")
+ (out/"demo-rendered-roi.json").write_text(json.dumps(rendered,indent=2),encoding="utf-8")
  (out/"demo-live-events.json").write_text(json.dumps(event_rows,indent=2),encoding="utf-8")
  page.screenshot(path=str(out/"02-analysis.png"))
  page.wait_for_timeout(2000)
@@ -72,5 +94,5 @@ duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","
 if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
 analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
 if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
-(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames)},indent=2),encoding="utf-8")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered)},indent=2),encoding="utf-8")
 print(f"Demo written: {mp4} ({duration:.1f}s)")

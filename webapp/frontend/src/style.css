@@ -16,3 +16,34 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:t
 @media(max-width:1050px){.shell{grid-template-columns:184px 1fr}main{padding:20px}.analysis-grid{grid-template-columns:1fr}.result-deck{grid-column:1}.trace .timeline{max-height:260px}}
 @media(max-width:700px){.shell{grid-template-columns:1fr}aside{position:static;height:auto;display:flex;flex-direction:row;flex-wrap:wrap;padding:12px;gap:4px}.brand{width:100%;padding:0 0 10px}.nav-label{display:none}aside button{padding:7px 9px;min-height:36px;font-size:12px;gap:5px}.nav-icon{font-size:14px;width:auto}aside .engine-status{width:100%;border:0;margin:3px 0;padding:0;font-size:11px}main{padding:14px}header{align-items:flex-start}.header-chip{display:none}.panel{padding:14px}.viewer{min-height:260px}.upload-row{flex-wrap:wrap}.upload-row .primary{width:100%}.predictions{grid-template-columns:1fr}.controls input{max-width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* SceneFocus vision console: synchronized source and real ROI, sized for the same display height. */
+.analysis-grid{grid-template-columns:minmax(265px,.85fr) minmax(0,1.65fr)}
+.analysis-grid .studio{grid-column:1/-1;border-radius:14px;padding:18px;background:#fff}
+.analysis-grid .result-deck{grid-column:auto}
+.comparison-workbench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;background:#101d2b;border:1px solid #263d4f;border-radius:12px;color:#d9e7f2;overflow:hidden}
+.compare-pane{min-width:0;background:#142638;border:1px solid #324b5f;border-radius:9px;overflow:hidden}
+.focused-pane{border-color:#2b7c77}
+.compare-title{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:10px 12px;border-bottom:1px solid #30475a;font-size:12px;font-weight:650}
+.compare-title>span:first-child{display:flex;align-items:center;gap:8px}
+.channel-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.cnn-dot{background:#9eabc4}.rl-dot{background:#40dbc0;box-shadow:0 0 10px #40dbc060}
+.channel-label{color:#a6b9c9;font-size:10px;font-weight:550;white-space:nowrap}
+.focused-pane .channel-label{color:#6ee6cc}
+.comparison-workbench .viewer{min-height:330px;height:330px;border-radius:0;background-color:#0c1a28;position:relative;padding:5px}
+.comparison-workbench .stage,.crop-stage{max-width:100%;margin:auto}
+.crop-stage{position:relative;overflow:hidden;isolation:isolate;line-height:0;background:#142638}
+.crop-stage>img{display:block;position:absolute;max-width:none;height:auto;image-orientation:from-image;transition:left .35s ease,top .35s ease,width .35s ease}
+.crop-corners{position:absolute;inset:0;pointer-events:none;border:2px solid #40dbc0;box-shadow:inset 0 0 20px #40dbc026}
+.compare-readout{min-height:51px;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;font-variant-numeric:tabular-nums;font-size:11px;color:#9eb3c4;flex-wrap:wrap}
+.compare-readout strong{font-size:12px;font-weight:650;color:#edf6fb;text-transform:capitalize}
+.focused-pane .compare-readout strong{color:#6ee6cc}
+.region-coordinate{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 12px 0;color:#526174;font-size:11px;font-variant-numeric:tabular-nums}
+.region-coordinate b{color:#087e75}
+.studio .viewer-footer{padding:9px 2px}
+.studio .controls{padding-top:8px}
+.trace .timeline{max-height:270px}
+@media(min-width:1500px){.analysis-grid{grid-template-columns:minmax(320px,.9fr) minmax(0,1.7fr)}}
+@media(max-width:1050px){.analysis-grid{grid-template-columns:1fr}.analysis-grid .result-deck{grid-column:1}}
+@media(max-width:700px){.comparison-workbench{grid-template-columns:1fr;padding:8px;gap:8px}.comparison-workbench .viewer{height:auto;min-height:240px;padding:8px}.compare-readout{min-height:42px}.compare-title{min-height:38px}.analysis-grid .studio{padding:12px}}
+@media(prefers-reduced-motion:reduce){.crop-stage>img{transition:none!important}}

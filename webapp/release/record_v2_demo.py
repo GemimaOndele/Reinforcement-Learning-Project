@@ -66,6 +66,20 @@ with sync_playwright() as pw:
   if pause.is_visible(): pause.click()
  with page.expect_download() as dl: page.get_by_role("link",name="Exporter JSON").click()
  dl.value.save_as(out/"demo-analysis.json")
+ # A curated image can be chosen from Analyse without uploading a local file.
+ gallery_image=page.get_by_test_id("analysis-gallery-image").first
+ expect(gallery_image).to_be_enabled(timeout=30000)
+ gallery_image.click()
+ expect(gallery_image).to_have_attribute("aria-pressed","true",timeout=30000)
+ expect(page.get_by_role("button",name="Analyser")).to_be_enabled()
+ page.screenshot(path=str(out/"07-analysis-gallery.png"))
+ with page.expect_response(lambda response: response.url.endswith("/api/analyze/live") and response.request.method=="POST", timeout=180000) as gallery_stream:
+  page.get_by_role("button",name="Analyser").click()
+ assert gallery_stream.value.ok
+ expect(page.get_by_text("Probabilités par classe",exact=True)).to_be_visible(timeout=180000)
+ gallery_events=[json.loads(line) for line in gallery_stream.value.text().splitlines() if line.strip()]
+ assert gallery_events[0]["type"]=="started" and gallery_events[-1]["type"]=="complete"
+ assert gallery_events[-1]["analysis"]["result"]["focused"]
  page.get_by_role("button",name="Simulation").click()
  expect(page.get_by_test_id("simulation-launch")).to_be_enabled(timeout=30000)
  page.locator(".sim-thumb").nth(1).click()
@@ -143,5 +157,5 @@ duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","
 if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
 analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
 if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
-(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"supervision_mode":True,"real_roi_replay_verified":True,"simulation_cases":len(simulation)},indent=2),encoding="utf-8")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"analysis_gallery_verified":True,"supervision_mode":True,"real_roi_replay_verified":True,"simulation_cases":len(simulation)},indent=2),encoding="utf-8")
 print(f"Demo written: {mp4} ({duration:.1f}s)")

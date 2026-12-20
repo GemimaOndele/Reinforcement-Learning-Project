@@ -174,7 +174,7 @@ sim_image=a.screenshots/"05-simulation.png"
 sim_json=a.screenshots/"demo-simulation.json"
 if sim_image.is_file() and sim_json.is_file():
  demo_figure(a.screenshots/"06-supervision.png" if (a.screenshots/"06-supervision.png").is_file() else sim_image,245)
- para("Recette du scénario automatique : capture réelle et fichier demo-simulation.json fournis avec les preuves de livraison. La console de supervision propose un affichage plein écran, la lecture des événements réels et le zoom sur la région d’intérêt. Les perturbations et inférences de démonstration sont des essais sur les images choisies, distincts des 3 000 images du test officiel et de ses métriques d'accuracy.", "SFSmall")
+ para("Recette du scénario automatique : capture réelle et fichier demo-simulation.json fournis avec les preuves de livraison. La console de supervision propose un affichage plein écran, la lecture des événements réels et le zoom sur la région d’intérêt. La section Analyse propose aussi la sélection d’images de la banque ou l’import d’une photo locale. Les perturbations et inférences de démonstration sont des essais sur les images choisies, distincts des 3 000 images du test officiel et de ses métriques d'accuracy.", "SFSmall")
 else:
  para("Les preuves de recette de la nouvelle simulation multi-scénarios (supervision plein écran, lecture des événements réels et zoom) sont absentes de ce dossier de génération ; ces fonctionnalités ne sont donc pas déclarées validées dans ce PDF.", "SFSmall")
 

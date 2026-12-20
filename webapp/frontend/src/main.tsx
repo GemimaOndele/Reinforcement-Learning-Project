@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import Simulation from './Simulation';
@@ -6,6 +6,7 @@ type Prediction={label:string;confidence:number;probabilities:Record<string,numb
 type Frame={step:number;action:string;window_xyxy:number[];score:number|null};
 type Result={baseline:Prediction;focused:Prediction|null;baseline_ms:number;focused_ms?:number;steps:number;stop_reason?:string;final_window?:number[];trajectory:Frame[]};
 type Analysis={result:Result;width:number;height:number;reasons:string[];persisted?:boolean};
+type GallerySample={id:string;label:string;url:string;source?:string};
 type ScienceRun={seed:string;rows:{condition:string;method:string;accuracy:number;macro_f1:number;latency_ms:number}[]};
 function Science(){
  const [runs,setRuns]=useState<ScienceRun[]>([]),[status,setStatus]=useState('Chargement…'),[seed,setSeed]=useState('');
@@ -18,6 +19,9 @@ function App(){
  useEffect(()=>{let active=true;async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error();const x=await r.json();if(active){setMode(x.mode);setStorage(x.storage)}}catch{if(active)setMode('offline')}}void refresh();const timer=window.setInterval(refresh,15000);return()=>{active=false;clearInterval(timer)}},[]);
  useEffect(()=>{if(!file){setUrl('');return}const u=URL.createObjectURL(file);setUrl(u);return()=>URL.revokeObjectURL(u)},[file]);
  const [liveFrames,setLiveFrames]=useState<Frame[]>([]),[liveSize,setLiveSize]=useState<{width:number;height:number}|null>(null),[liveBaseline,setLiveBaseline]=useState<Prediction|null>(null),[imageSize,setImageSize]=useState<{width:number;height:number}|null>(null),[phase,setPhase]=useState(''),[dragging,setDragging]=useState(false);
+ const [analysisGallery,setAnalysisGallery]=useState<GallerySample[]>([]),[galleryStatus,setGalleryStatus]=useState('Chargement…'),[galleryChoice,setGalleryChoice]=useState(''),[galleryLoading,setGalleryLoading]=useState(false);
+ const galleryRequest=useRef(0);
+ useEffect(()=>{let mounted=true;fetch('/api/gallery').then(r=>{if(!r.ok)throw Error();return r.json()}).then(x=>{if(mounted){setAnalysisGallery(x.images??[]);setGalleryStatus(x.images?.length?'':'Aucune image disponible.')}}).catch(()=>{if(mounted)setGalleryStatus('Banque indisponible : vous pouvez toujours importer une image.')});return()=>{mounted=false;galleryRequest.current++}},[]);
  const [workspace,setWorkspace]=useState(''),[storage,setStorage]=useState('session'),[recovery,setRecovery]=useState(''),[workspaceBusy,setWorkspaceBusy]=useState(false);
 
  async function createWorkspace(){if(busy||workspaceBusy)return;setWorkspaceBusy(true);try{const r=await fetch('/api/workspaces',{method:'POST'});if(!r.ok)throw Error();const x=await r.json();setWorkspace(x.key);setHistory([]);setData(null);setPlaying(false);setStep(0);setError('')}catch{setError('Création de clé indisponible')}finally{setWorkspaceBusy(false)}}
@@ -28,10 +32,16 @@ function App(){
  const current=frames[step];
  const actionLabels:Record<string,string>={reset:'Image de départ',up:'Déplacement haut',down:'Déplacement bas',left:'Déplacement gauche',right:'Déplacement droite',shrink:'Réduction de fenêtre',stop:'Arrêt'};
  const actionText=(name:string)=>actionLabels[name.toLowerCase()]??name;
- function chooseFile(next:File|null){setPlaying(false);setData(null);setLiveFrames([]);setLiveSize(null);setImageSize(null);setLiveBaseline(null);setStep(0);setPhase('');setError('');setFile(next)}
+ function chooseFile(next:File|null){galleryRequest.current++;setGalleryChoice('');setGalleryLoading(false);setPlaying(false);setData(null);setLiveFrames([]);setLiveSize(null);setImageSize(null);setLiveBaseline(null);setStep(0);setPhase('');setError('');setFile(next)}
+ async function chooseGallery(sample:GallerySample){
+  if(busy||workspaceBusy)return;
+  const request=++galleryRequest.current;setGalleryLoading(true);setError('');
+  try{const response=await fetch(sample.url);if(!response.ok)throw Error('Image de la banque indisponible');const blob=await response.blob();if(request!==galleryRequest.current)return;chooseFile(new File([blob],sample.id+(blob.type==='image/png'?'.png':blob.type==='image/webp'?'.webp':'.jpg'),{type:blob.type}));setGalleryChoice(sample.id)}
+  catch(e){if(request===galleryRequest.current){setError(String(e));setGalleryLoading(false)}}
+ }
  useEffect(()=>{if(!playing)return;if(step>=frames.length-1){setPlaying(false);return}const t=window.setTimeout(()=>setStep(step+1),750);return()=>clearTimeout(t)},[playing,frames.length,step]);
  async function analyze(){
-  if(!file||busy||workspaceBusy)return;
+  if(!file||busy||workspaceBusy||galleryLoading)return;
   setBusy(true);setError('');setPlaying(false);setData(null);setLiveFrames([]);setLiveSize(null);setLiveBaseline(null);setStep(0);setPhase('Connexion au moteur');setPage('Analyse');
   try{
    const form=new FormData();form.append('file',file);form.append('steps',String(budget));form.append('threshold',String(threshold));
@@ -72,14 +82,15 @@ function App(){
  {page==='Analyse'&&<div className="analysis-grid">
   <section className="panel studio">
    <div className="panel-heading"><div><h2>Image et trajectoire</h2><p>{busy?"Événements réels du moteur · affichage séquentiel des décisions.":"Comparez la scène entière et la région sélectionnée par l’agent."}</p></div><span className={'signal '+(busy?'running':data?'done':'')}>{busy?'● Direct':data?'✓ Terminé':'En attente'}</span></div>
-   <div className={'upload-row '+(dragging?'dragging':'')} onDragOver={e=>{e.preventDefault();if(!busy)setDragging(true)}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);if(!busy)chooseFile(e.dataTransfer.files[0]??null)}}>
+   <section className="analysis-gallery" aria-label="Banque d’images pour analyse"><div className="analysis-gallery-head"><h3>Choisir une image de la banque</h3><span>{galleryLoading?'Chargement de l’image…':galleryChoice?'Image sélectionnée':'ou importer ci-dessous'}</span></div>{galleryStatus&&<small role="status">{galleryStatus}</small>}<div className="analysis-gallery-grid">{analysisGallery.map(sample=><button type="button" className={'analysis-gallery-card'+(galleryChoice===sample.id?' selected':'')} key={sample.id} data-testid="analysis-gallery-image" aria-pressed={galleryChoice===sample.id} disabled={busy||workspaceBusy||galleryLoading} onClick={()=>void chooseGallery(sample)}><img src={sample.url} alt={sample.label}/><span>{sample.label}</span><small>{sample.source?.includes('synthétique')?'Synthétique':'Intel · test'}</small></button>)}</div></section>
+   <div className={'upload-row '+(dragging?'dragging':'')} onDragOver={e=>{e.preventDefault();if(!busy&&!galleryLoading)setDragging(true)}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);if(!busy)chooseFile(e.dataTransfer.files[0]??null)}}>
     <label className="file-picker"><span className="upload-icon">↑</span><span>{file?file.name:'Choisir une image'}<small>JPEG, PNG ou WEBP · 15 Mo max.</small></span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>chooseFile(e.target.files?.[0]??null)}/></label>
-    <button className="primary" disabled={!file||busy||workspaceBusy||!['cnn','full'].includes(mode)} onClick={analyze}>{busy?'Analyse en cours…':'Analyser'}</button>
+    <button className="primary" disabled={!file||busy||workspaceBusy||galleryLoading||!['cnn','full'].includes(mode)} onClick={analyze}>{busy?'Analyse en cours…':'Analyser'}</button>
    </div>
    {error&&<p className="error" role="alert">{error}</p>}
    <div className="comparison-workbench" aria-label="Comparaison visuelle des images">
     <div className="compare-pane"><div className="compare-title"><span><i className="channel-dot cnn-dot"/>Image entière · CNN</span><span className="channel-label">Source</span></div>
-     <div className="viewer" data-testid="original-view">{url?<div className="stage" style={{width:dims?`min(100%, ${Math.max(1,Math.round(320*dims.width/dims.height))}px)`:"min(100%, 320px)"}}><img src={url} alt="Image entière analysée par le CNN" onLoad={e=>setImageSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>{crop&&dims&&<div className="roi" data-testid="roi-overlay" style={{left:100*crop.x/dims.width+'%',top:100*crop.y/dims.height+'%',width:100*crop.w/dims.width+'%',height:100*crop.h/dims.height+'%'}}><span>{current?actionText(current.action):'ROI'}</span></div>}</div>:<div className="viewer-empty"><div className="target-icon"><i/></div><h3>Image source</h3><p>Importez une scène à analyser.</p></div>}</div>
+     <div className="viewer" data-testid="original-view">{url?<div className="stage" style={{width:dims?`min(100%, ${Math.max(1,Math.round(320*dims.width/dims.height))}px)`:"min(100%, 320px)"}}><img src={url} alt="Image entière analysée par le CNN" onLoad={e=>setImageSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>{crop&&dims&&<div className="roi" data-testid="roi-overlay" style={{left:100*crop.x/dims.width+'%',top:100*crop.y/dims.height+'%',width:100*crop.w/dims.width+'%',height:100*crop.h/dims.height+'%'}}><span>{current?actionText(current.action):'ROI'}</span></div>}</div>:<div className="viewer-empty"><div className="target-icon"><i/></div><h3>Image source</h3><p>Choisissez une scène de la banque ou importez une image.</p></div>}</div>
      <div className="compare-readout"><span>{dims?dims.width+' × '+dims.height+' px':'—'}</span><strong>{livePrediction?livePrediction.label+' · '+percent(livePrediction.confidence):'Prédiction en attente'}</strong></div>
     </div>
     <div className="compare-pane focused-pane"><div className="compare-title"><span><i className="channel-dot rl-dot"/>Région explorée · REINFORCE</span><span className="channel-label">{busy?'Direct':isFinalFrame&&crop?'Finale':playing?'Relecture':crop?'Étape '+(current?.step??0):'En attente'}</span></div>

@@ -93,3 +93,7 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:t
 .analysis-gallery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;max-height:250px;overflow:auto}
 .analysis-gallery-card{display:grid;gap:5px;text-align:left;background:#fff;color:#203746;border:1px solid #d2dfe4;padding:5px;font-size:11px;min-height:0}.analysis-gallery-card img{width:100%;height:auto;aspect-ratio:1.75;object-fit:cover;border-radius:4px}.analysis-gallery-card small{font-size:9px;padding:0 3px}.analysis-gallery-card span{padding:0 3px;font-weight:650}.analysis-gallery-card.selected{border-color:#087e75;box-shadow:0 0 0 1px #087e75;background:#e3f7ef}.analysis-gallery-card:disabled{opacity:.7}
 @media(max-width:700px){.analysis-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Maintain readable chart labels in the dark supervision workspace. */
+.supervision-mode .sim-charts>div{background:#203b49;border-color:#47616a;color:#e3f2f4}
+.supervision-mode .sim-charts progress,.supervision-mode .sim-charts progress::-webkit-progress-bar{background:#354f5b}
+.supervision-mode .sim-charts h4,.supervision-mode .sim-chart-row b{color:#e3f2f4}

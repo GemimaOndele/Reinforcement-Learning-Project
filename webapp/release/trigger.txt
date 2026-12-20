@@ -5,3 +5,4 @@ Interactive batch simulation: real curated scenes, original/blur/brightness and 
 2026-12-20: regenerate after visible scientific table selector correction.
 2026-12-20: immersive supervision, authentic ROI zoom and replay, updated project snapshot; regenerate delivery.
 2026-12-20: add gallery selection in Analyse and exercise actual inference from gallery.
+2026-12-20: correct chart contrast in immersive mode after live visual review.

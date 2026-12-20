@@ -109,7 +109,12 @@ jobs:
           python - <<'PY'
           from pypdf import PdfReader
           reader=PdfReader("delivery/Rapport_SceneFocus_AI.pdf")
-          assert 3 <= len(reader.pages) <= 10
+          assert 3 <= len(reader.pages) <= 12, "Unexpected report length, including multimedia annex"
+          from pathlib import Path
+          annex = next((p.extract_text() for p in reader.pages if "Supervision multimédia" in p.extract_text()), "")
+          assert "Analyse vidéo" in annex, "Missing multimedia evidence annex"
+          for name in ("08-global-supervision.png", "09-video-analysis.png", "demo-video-observations.json"):
+              assert (Path("delivery/demo") / name).stat().st_size > 0
           assert all(page.extract_text().strip() for page in reader.pages)
           PY
       - name: Assemble and verify source + evidence ZIP
@@ -128,6 +133,7 @@ jobs:
             delivery/demo/demo-rendered-roi.json
             delivery/demo/demo-simulation.json
             delivery/demo/demo-history.csv
+            delivery/demo/demo-video-observations.json
             delivery/demo/video_provenance.json
             delivery/demo/*.png
             delivery/SceneFocus_AI_Submission.zip

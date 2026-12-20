@@ -179,8 +179,14 @@ else:
  para("Les preuves de recette de la nouvelle simulation multi-scénarios (supervision plein écran, lecture des événements réels et zoom) sont absentes de ce dossier de génération ; ces fonctionnalités ne sont donc pas déclarées validées dans ce PDF.", "SFSmall")
 
 if (a.screenshots/"09-video-analysis.png").is_file() and (a.screenshots/"demo-video-observations.json").is_file():
+ story.append(PageBreak())
+ head("Annexe B (suite) — Supervision multimédia")
  para("Extension applicative : le centre de supervision global enchaîne six essais, une analyse d’image et trois images extraites d’un clip. Les trois clips de cinq secondes sont des mouvements de caméra générés à partir des scènes synthétiques ; l’utilisateur peut importer une vidéo personnelle. Il ne s’agit pas de suivi temporel ni de détection vidéo continue. Le tableau de bord distingue les mesures réelles de session des mesures R4 par seed et propose deux exports CSV pour une importation BI, sans connexion Looker revendiquée.", "SFSmall")
- demo_figure(a.screenshots/"09-video-analysis.png",180)
+ if (a.screenshots/"08-global-supervision.png").is_file():
+  demo_figure(a.screenshots/"08-global-supervision.png",225)
+  para("Centre de supervision global : capture de la recette automatisée.", "SFSmall")
+ demo_figure(a.screenshots/"09-video-analysis.png",225)
+ para("Analyse vidéo : résultats des images échantillonnées, avec horodatage.", "SFSmall")
  
 # Attribution des responsables selon les issues et le tableau observés ; il ne
 # s'agit pas d'une attribution exclusive de chaque ligne de code ou mesure.

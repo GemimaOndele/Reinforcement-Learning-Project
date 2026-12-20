@@ -116,3 +116,32 @@ def test_manifest_rejects_conflicting_labels_inside_official_test(tmp_path):
 
     with pytest.raises(ValueError, match="Official test contains identical image content"):
         build_manifest(tmp_path, seed=42)
+
+
+def test_manifest_writes_reproducible_duplicate_audit(tmp_path):
+    import json
+
+    classes = ["buildings", "forest", "glacier", "mountain", "sea", "street"]
+    for index, name in enumerate(classes):
+        for variant in range(4):
+            make_image(tmp_path / "seg_train" / name / f"unique_{variant}.jpg")
+        make_image(tmp_path / "seg_test" / name / "test.jpg")
+
+    duplicate = tmp_path / "seg_train" / "buildings" / "ambiguous.jpg"
+    duplicate.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (16, 16), color=(9, 8, 7)).save(duplicate)
+    conflicting = tmp_path / "seg_train" / "street" / "ambiguous.jpg"
+    conflicting.parent.mkdir(parents=True, exist_ok=True)
+    conflicting.write_bytes(duplicate.read_bytes())
+
+    audit_path = tmp_path / "outputs" / "duplicate_label_audit.json"
+    rows = build_manifest(tmp_path, seed=42, audit_output=audit_path)
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+
+    digest = hashlib.sha256(duplicate.read_bytes()).hexdigest()
+    group = next(item for item in audit["duplicate_groups"] if item["sha256"] == digest)
+    assert group["rule_applied"] == "quarantine_all_train_occurrences_due_to_conflicting_labels"
+    assert {item["label"] for item in group["occurrences"]} == {"buildings", "street"}
+    assert {item["split"] for item in group["occurrences"]} == {"train"}
+    assert all(row["sha256"] != digest for row in rows)
+    assert audit["counts"]["ambiguous_train_only_hashes"] == 1

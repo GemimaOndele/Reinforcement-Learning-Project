@@ -18,6 +18,7 @@ def create_env_from_manifest(
     split="train",
     classifier=None,
     reward_mode=None,
+    initial_window_ratio=0.75,
     **env_kwargs,
 ):
     """Construit l'environnement à partir du CSV produit par R2.
@@ -80,5 +81,6 @@ def create_env_from_manifest(
         classifier=classifier,
         labels=labels if reward_mode == "label" else None,
         reward_mode=reward_mode,
+        initial_window_ratio=initial_window_ratio,
         **env_kwargs,
     )

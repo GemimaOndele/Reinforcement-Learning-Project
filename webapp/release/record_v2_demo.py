@@ -163,7 +163,19 @@ with sync_playwright() as pw:
  page.get_by_test_id("global-supervision-toggle").click()
  expect(page.get_by_text("Supervision intégrée",exact=True)).to_be_visible()
  expect(page.get_by_test_id("dashboard-enhanced")).to_be_visible()
- expect(page.get_by_test_id("video-bank-clip")).to_have_count(3)
+ catalog_path=Path("webapp/frontend/dist/videos/real-video-provenance.json")
+ real_catalog=json.loads(catalog_path.read_text(encoding="utf-8")) if catalog_path.is_file() else []
+ expect(page.get_by_test_id("video-bank-clip")).to_have_count(3+len(real_catalog))
+ # Verify each actual clip is decodable from the same origin; archive provenance and bytes.
+ import hashlib,shutil
+ for i,clip in enumerate(real_catalog):
+  file=Path("webapp/frontend/dist")/clip["url"].lstrip("/")
+  assert hashlib.sha256(file.read_bytes()).hexdigest()==clip["sha256"]
+  page.get_by_test_id("video-bank-clip").nth(i).click()
+  expect(page.get_by_test_id("video-player")).to_have_attribute("src",clip["url"])
+  page.wait_for_function("() => {const v=document.querySelector('[data-testid=video-player]');return v && v.readyState>=1 && v.duration>0 && v.videoWidth>0}",timeout=30000)
+  shutil.copyfile(file,out/file.name)
+ if catalog_path.is_file(): shutil.copyfile(catalog_path,out/catalog_path.name)
  page.get_by_test_id("global-auto-launch").click()
  expect(page.get_by_text("Démonstration terminée : 6 simulations, 1 analyse et 3 images vidéo",exact=True)).to_be_visible(timeout=240000)
  expect(page.get_by_test_id("video-completed")).to_have_text("3")
@@ -182,6 +194,7 @@ with sync_playwright() as pw:
  video_download.value.save_as(out/"demo-video-observations.json")
  observations=json.loads((out/"demo-video-observations.json").read_text(encoding="utf-8"))
  assert len(observations["frames"])==3
+ if real_catalog: assert observations["source"]["sha256"]==real_catalog[0]["sha256"], "Automatic mode must analyse real footage when available"
  assert [x["timestamp_seconds"] for x in observations["frames"]]==sorted({x["timestamp_seconds"] for x in observations["frames"]})
  for frame,resp in zip(observations["frames"],auto_responses[-3:]):
   server=json.loads(resp.text().strip().splitlines()[-1])["analysis"]
@@ -195,5 +208,5 @@ duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","
 if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
 analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
 if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
-(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"analysis_gallery_verified":True,"supervision_mode":True,"real_roi_replay_verified":True,"simulation_cases":len(simulation),"global_supervision_verified":True,"video_samples_verified":len(observations["frames"]),"chart_contrast_ratio":contrast},indent=2),encoding="utf-8")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"analysis_gallery_verified":True,"supervision_mode":True,"real_roi_replay_verified":True,"simulation_cases":len(simulation),"global_supervision_verified":True,"video_samples_verified":len(observations["frames"]),"video_source":observations["source"],"licensed_real_clips":len(real_catalog),"chart_contrast_ratio":contrast},indent=2),encoding="utf-8")
 print(f"Demo written: {mp4} ({duration:.1f}s)")

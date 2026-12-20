@@ -163,7 +163,8 @@ def build_manifest(root, validation_fraction=0.2, seed=42, audit_output=None):
                 "manifest_test": sum(r["split"] == "test" for r in rows),
                 "repeated_hash_groups": len(audit_entries),
                 "ambiguous_train_only_hashes": len(ambiguous_train_only),
-                "hashes_also_in_test": len(test_hashes & set(rows_by_hash)),
+                "official_test_unique_hashes": len(test_hashes),
+                "train_test_shared_hashes": len(test_hashes & {r["sha256"] for r in train_all}),
             },
             "duplicate_groups": audit_entries,
         }

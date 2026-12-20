@@ -153,7 +153,7 @@ def demo_figure(path, max_h=170):
 
 story.append(PageBreak())
 head("Annexe B — Pilotage et preuves de livraison")
-para(f"Relevé du 20/12/2026 : {link(PROJECT,'GitHub Projects #10')} et contrôle des 32 issues. 19 issues closes, 13 ouvertes ; le tableau observé comptait 19 tâches Terminées, 8 À valider et 5 En cours. Une issue ouverte peut contenir du travail déjà réalisé ; elle n'est pas assimilée à une validation finale.", "SFSmall")
+para(f"Relevé du 20/12/2026 : {link(PROJECT,'GitHub Projects #10')} et contrôle des 32 issues. 21 issues closes, 11 ouvertes ; le tableau observé comptait 21 tâches Terminées, 6 À valider et 5 En cours. Une issue ouverte peut contenir du travail déjà réalisé ; elle n'est pas assimilée à une validation finale.", "SFSmall")
 table([
  ["Vue Projects","Fonction et preuves à consulter"],
  ["Kanban","Suivi des statuts (À faire, En cours, À valider, Terminé, Bloqué)."],
@@ -173,10 +173,10 @@ if os.getenv("GITHUB_RUN_ID"):
 sim_image=a.screenshots/"05-simulation.png"
 sim_json=a.screenshots/"demo-simulation.json"
 if sim_image.is_file() and sim_json.is_file():
- demo_figure(sim_image,245)
- para("Recette du scénario automatique : capture réelle et fichier demo-simulation.json fournis avec les preuves de livraison. Les perturbations et inférences de démonstration sont des essais sur les images choisies, distincts des 3 000 images du test officiel et de ses métriques d'accuracy.", "SFSmall")
+ demo_figure(a.screenshots/"06-supervision.png" if (a.screenshots/"06-supervision.png").is_file() else sim_image,245)
+ para("Recette du scénario automatique : capture réelle et fichier demo-simulation.json fournis avec les preuves de livraison. La console de supervision propose un affichage plein écran, la lecture des événements réels et le zoom sur la région d’intérêt. Les perturbations et inférences de démonstration sont des essais sur les images choisies, distincts des 3 000 images du test officiel et de ses métriques d'accuracy.", "SFSmall")
 else:
- para("Les preuves de recette de la simulation multi-scénarios sont absentes de ce dossier de génération ; elles ne sont donc pas revendiquées dans ce PDF.", "SFSmall")
+ para("Les preuves de recette de la nouvelle simulation multi-scénarios (supervision plein écran, lecture des événements réels et zoom) sont absentes de ce dossier de génération ; ces fonctionnalités ne sont donc pas déclarées validées dans ce PDF.", "SFSmall")
 
 # Attribution des responsables selon les issues et le tableau observés ; il ne
 # s'agit pas d'une attribution exclusive de chaque ligne de code ou mesure.
@@ -193,7 +193,7 @@ task_rows = [
  (9,"Aminata – R2","Télécharger et inventorier Intel","Terminé","data/README.md ; scripts/download_intel_v2.py."),
  (10,"Aminata – R2","Analyse exploratoire des images","En cours","src/data/eda.py ; clôture de l'issue non revendiquée."),
  (11,"Aminata – R2","Splits et prétraitement","Terminé","Manifeste SHA-256 ; tests/test_data_pipeline.py."),
- (12,"Aminata – R2","Adapter le classificateur pré-entraîné","À valider","src/models/classifier.py ; PR #35 en brouillon."),
+ (12,"Aminata – R2","Adapter le classificateur pré-entraîné","Terminé","src/models/classifier.py ; CNN ResNet18 gelé et testé. PR #35 encore ouverte."),
  (13,"Aminata – R2","Entraîner et valider le classificateur","En cours","CNN ResNet18 gelé ; ablation GPU non attestée ici."),
  (14,"Aminata – R2","Évaluer la baseline CNN","Terminé","Section 3 ; r4_multi_seed_summary.json."),
  (15,"Aminata – R2","Publier modèle et interface de prédiction","Terminé","resnet18_best.pt ; modèle réellement chargé en CI."),
@@ -210,7 +210,7 @@ task_rows = [
  (26,"Omar – R4","Mesurer performances et coûts","Terminé","Section 3 ; accuracy, F1 macro et latence CPU."),
  (27,"Omar – R4","Visualiser trajectoires et résultats","Terminé","figures R4 ; captures et trajectoire JSON."),
  (28,"Omar – R4","Généralisation et robustesse","Terminé","Section 4 ; r4_multi_seed_summary.csv."),
- (29,"Omar – R4","Développer la démonstration","À valider","Recette réelle et comparaison visuelle ; issue encore ouverte."),
+ (29,"Omar – R4","Développer la démonstration","Terminé","Recette publique de comparaison, preuve dans l’issue et captures de livraison."),
  (30,"Équipe","Rédiger et vérifier le rapport PDF","Terminé","Présent PDF ; script build_v2_report.py et captures."),
  (31,"Équipe","Enregistrer la vidéo de démonstration","Terminé","MP4, video_provenance.json et preuves de recette."),
  (32,"Équipe","Valider le rendu final et soumettre ZIP","En cours","ZIP avec contrôles d'intégrité ; aucune soumission officielle attestée.")

@@ -76,10 +76,14 @@ with sync_playwright() as pw:
   if response.url.endswith("/api/analyze/live") and response.request.method=="POST":
    sim_events.append(response)
  page.on("response",track_sim)
- page.get_by_test_id("simulation-launch").click()
+ page.get_by_test_id("simulation-cinematic").click()
+ expect(page.get_by_test_id("simulation-console")).to_have_class("sim-console supervision-mode")
  expect(page.get_by_test_id("simulation-completed")).to_have_text("6",timeout=180000)
  expect(page.get_by_test_id("simulation-row")).to_have_count(6,timeout=30000)
  expect(page.get_by_test_id("simulation-launch")).to_be_enabled(timeout=30000)
+ page.screenshot(path=str(out/"06-supervision.png"))
+ page.keyboard.press("Escape")
+ expect(page.get_by_test_id("simulation-console")).to_have_class("sim-console")
  assert len(sim_events)==6 and all(r.ok for r in sim_events)
  with page.expect_download() as sim_download: page.get_by_role("link",name="Exporter les résultats").click()
  sim_download.value.save_as(out/"demo-simulation.json")
@@ -90,6 +94,22 @@ with sync_playwright() as pw:
   ev=[json.loads(line) for line in resp.text().splitlines() if line.strip()]
   assert ev[0]["type"]=="started" and ev[-1]["type"]=="complete"
   assert ev[-1]["analysis"]==trial["analysis"] and trial["analysis"]["result"]["focused"]
+ # Scrub the actual final trial backwards and forwards without another inference.
+ timeline=page.get_by_role("slider",name="Étape de relecture")
+ timeline.focus()
+ timeline.press("Home")
+ first=simulation[-1]["analysis"]["result"]["trajectory"][0]["window_xyxy"]
+ expect(page.get_by_test_id("simulation-roi")).to_have_attribute("data-window",json.dumps(first,separators=(",",":")))
+ expect(page.get_by_test_id("simulation-crop")).to_have_attribute("data-window",json.dumps(first,separators=(",",":")))
+ width=simulation[-1]["analysis"]["width"]
+ expect(page.get_by_test_id("simulation-zoom")).to_have_text(f"{width/(first[2]-first[0]):.2f}×")
+ timeline.press("End")
+ final=simulation[-1]["analysis"]["result"]["final_window"]
+ expect(page.get_by_test_id("simulation-crop")).to_have_attribute("data-window",json.dumps(final,separators=(",",":")))
+ expect(page.get_by_test_id("simulation-zoom")).to_have_text(f"{width/(final[2]-final[0]):.2f}×")
+ assert len(sim_events)==6
+ page.get_by_test_id("simulation-replay").click()
+ page.wait_for_timeout(2500)
  page.screenshot(path=str(out/"05-simulation.png"),full_page=True)
  bad=context.request.post("http://127.0.0.1:8000/api/analyze/live",multipart={"file":{"name":"invalid.jpg","mimeType":"image/jpeg","buffer":b"not an image"},"steps":"10","threshold":"0.6"})
  assert bad.status==400, f"Corrupted file expected HTTP 400, got {bad.status}"
@@ -123,5 +143,5 @@ duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","
 if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
 analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
 if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
-(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"simulation_cases":len(simulation)},indent=2),encoding="utf-8")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"supervision_mode":True,"real_roi_replay_verified":True,"simulation_cases":len(simulation)},indent=2),encoding="utf-8")
 print(f"Demo written: {mp4} ({duration:.1f}s)")

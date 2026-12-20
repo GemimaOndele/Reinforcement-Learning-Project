@@ -128,6 +128,10 @@ jobs:
           assert any("Annexe E" in page.extract_text() and "BigQuery" in page.extract_text() for page in reader.pages), "Missing BI annex"
           assert all(page.extract_text().strip() for page in reader.pages)
           PY
+      - name: Restore only the generated source catalogue before archiving the exact commit
+        run: |
+          git restore --source=HEAD -- webapp/frontend/src/realVideoCatalog.ts
+          git diff --exit-code -- webapp/frontend/src/realVideoCatalog.ts
       - name: Assemble and verify source + evidence ZIP
         env:
           GH_TOKEN: ${{ github.token }}

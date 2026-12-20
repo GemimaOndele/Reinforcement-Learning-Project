@@ -1,5 +1,5 @@
 """Build the French scientific PDF from verified V2 artifacts."""
-import argparse,json,statistics,subprocess,textwrap
+import argparse,json,os,statistics,subprocess,textwrap
 from pathlib import Path
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
@@ -64,12 +64,17 @@ para("Plusieurs coordonnées de ROI finales peuvent résulter des dimensions des
 story.append(PageBreak())
 head("3. Résultats sur le test officiel — 3 000 images")
 para("Moyenne ± écart-type d'échantillon entre les trois seeds de politique (n = 3). Ce n'est pas un intervalle de confiance entre seeds. Le CNN et les images sont identiques pour les trois comparaisons.")
-rows=[["Condition","CNN accuracy","REINFORCE accuracy","Δ accuracy (points)"]]
+rows=[["Condition","CNN entier","Recadrage centre","Recadrage aléatoire","REINFORCE","Δ RL–CNN (points)"]]
 for c in conditions:
  f=[summaries[s]["conditions"][c]["methods"]["full_image"]["accuracy"] for s in (42,43,44)]
  r=[summaries[s]["conditions"][c]["methods"]["reinforce"]["accuracy"] for s in (42,43,44)]
- rows.append([escape(c),pct(f),pct(r),f"{100*ms([b-x for x,b in zip(f,r)])[0]:+.2f} ± {100*ms([b-x for x,b in zip(f,r)])[1]:.2f}"])
-table(rows,[105,120,135,105])
+ center=[summaries[s]["conditions"][c]["methods"]["center_crop"]["accuracy"] for s in (42,43,44)]
+ random=[summaries[s]["conditions"][c]["methods"]["random_crop"]["accuracy"] for s in (42,43,44)]
+ rows.append([escape(c),pct(f),pct(center),pct(random),pct(r),f"{100*ms([b-x for x,b in zip(f,r)])[0]:+.2f} ± {100*ms([b-x for x,b in zip(f,r)])[1]:.2f}"])
+table(rows,[76,78,78,78,78,77])
+max_grid=[summaries[s]["conditions"]["clean"]["methods"]["max_confidence_grid"]["accuracy"] for s in (42,43,44)]
+oracle=[summaries[s]["conditions"]["clean"]["methods"]["oracle_grid"]["accuracy"] for s in (42,43,44)]
+para(f"Deux comparateurs évalués uniquement sur images propres : grille à confiance maximale {pct(max_grid)} ; oracle de grille {pct(oracle)}. L’oracle connaît le label réel : c’est une borne expérimentale, non un modèle déployable.", "SFSmall")
 cf=[summaries[s]["conditions"]["clean"]["methods"]["full_image"] for s in (42,43,44)]
 cr=[summaries[s]["conditions"]["clean"]["methods"]["reinforce"] for s in (42,43,44)]
 para(f"Images propres : accuracy CNN {pct([x['accuracy'] for x in cf])} ; REINFORCE {pct([x['accuracy'] for x in cr])}. F1 macro CNN {pct([x['macro_f1'] for x in cf])} ; REINFORCE {pct([x['macro_f1'] for x in cr])}.")
@@ -110,7 +115,7 @@ para('Dépôt : <link href="https://github.com/GemimaOndele/Reinforcement-Learni
 para(f'Exécution scientifique : <link href="https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/{escape(a.run_id)}">Actions {escape(a.run_id)}</link>.')
 para("Scripts principaux : scripts/train_classifier.py (ResNet18), scripts/run_reinforce_intel.py (REINFORCE), scripts/r4_evaluate.py (robustesse), src/environment/region_selection.py (Gymnasium), webapp/api.py (API), webapp/frontend/src/main.tsx (interface). Le code intégral et les empreintes sont fournis dans le ZIP.")
 story.append(PageBreak())
-head("Annexe — extraits du code source")
+head("Annexe A — Extraits du code source")
 para("Extraits authentiques des scripts : la version scientifique est lue depuis le commit du run ; l’API provient du code de livraison. Les fichiers complets sont dans le ZIP.")
 code_style=ParagraphStyle(name="SFCode",fontName="Courier",fontSize=7.5,leading=10,spaceAfter=12,backColor=colors.HexColor("#edf3f7"))
 def excerpt(path, marker, count, scientific=True):
@@ -125,9 +130,104 @@ def excerpt(path, marker, count, scientific=True):
 excerpt("src/environment/region_selection.py","class Action",7)
 excerpt("scripts/run_reinforce_intel.py","def validation_indices",11)
 excerpt("webapp/api.py",'@app.get("/readyz")',11,False)
+# Annexes de gouvernance : état du tableau observé lors de la recette du
+# 20/12/2026, puis état des 32 issues vérifié indépendamment via GitHub.
+# Ce relevé est daté et ne doit pas être interprété comme un statut temps réel.
+REPO = "https://github.com/GemimaOndele/Reinforcement-Learning-Project"
+PROJECT = "https://github.com/users/GemimaOndele/projects/10"
+def link(url, label):
+ return f'<link href="{escape(url)}" color="#087f78">{escape(label)}</link>'
+def source(path, label=None):
+ return link(f"{REPO}/blob/integration-v2-exploration/{path}",label or path)
+def issue(n):
+ return link(f"{REPO}/issues/{n}",f"RL-{n:02d}")
+def run_label(n):
+ return link(f"{REPO}/actions/runs/{n}",f"Actions {n}")
+def pr(n):
+ return link(f"{REPO}/pull/{n}",f"PR #{n}")
+def demo_figure(path, max_h=170):
+ from PIL import Image as PIL
+ with PIL.open(path) as im: w,h=im.size
+ scale=min(485/w,max_h/h)
+ story.append(Image(str(path),width=w*scale,height=h*scale))
+
+story.append(PageBreak())
+head("Annexe B — Pilotage et preuves de livraison")
+para(f"Relevé du 20/12/2026 : {link(PROJECT,'GitHub Projects #10')} et contrôle des 32 issues. 19 issues closes, 13 ouvertes ; le tableau observé comptait 19 tâches Terminées, 8 À valider et 5 En cours. Une issue ouverte peut contenir du travail déjà réalisé ; elle n'est pas assimilée à une validation finale.", "SFSmall")
+table([
+ ["Vue Projects","Fonction et preuves à consulter"],
+ ["Kanban","Suivi des statuts (À faire, En cours, À valider, Terminé, Bloqué)."],
+ [link(PROJECT+"/views/2","Overview"),"Inventaire RL-01 à RL-32, responsable, priorité, sprint, catégorie et dates."],
+ ["Roadmap","Dates de début et échéances planifiées ; ne constituent pas des dates de réalisation."],
+ ["Responsables","Répartition R1/R2/R3/R4 et tâches collectives."],
+ ["Sprints","Découpage planifié du travail en quatre sprints."],
+ ["Scientific Tasks","Recherche, développement et tests : suivi des résultats et validations."],
+ ["Livrables","Documentation, PDF, vidéo, ZIP et soumission officielle."]
+],[112,353])
+para("Les sept vues ont été observées dans le projet ; leurs filtres, regroupements et paramètres internes ne sont pas audités exhaustivement. " + source("scripts/configure_project10.py","Script de configuration") + " ; " + source("scripts/finalize_project10.py","script d'audit") + ".", "SFSmall")
+if str(a.run_id) == '50548364859':
+ para(f"Artefacts vérifiables : {link(REPO+'/actions/runs/50548364859/artifacts/17338896032','synthèse R4 multi-seeds')}, {link(REPO+'/actions/runs/50548364859/artifacts/17335101175','gel validation')}, {link(REPO+'/actions/runs/50548364859/artifacts/17334037971','CNN gelé')}. Les mêmes résultats sont inclus au ZIP et ne dépendent pas de la durée de conservation GitHub.", "SFSmall")
+para(f"Preuves communes : {run_label(a.run_id)} (évaluation scientifique), {run_label(50590497790)} (recette de livraison précédente), {link('https://scenefocus-ai-v2.onrender.com/','V2 publique')}. Les trois PR en brouillon observées ({pr(35)}, {pr(36)}, {pr(41)}) ne sont pas présentées comme fusionnées.", "SFSmall")
+if os.getenv("GITHUB_RUN_ID"):
+ para(f"Exécution de génération de ce PDF et du ZIP : {run_label(os.environ['GITHUB_RUN_ID'])}. Le statut final est à consulter dans Actions.", "SFSmall")
+sim_image=a.screenshots/"05-simulation.png"
+sim_json=a.screenshots/"demo-simulation.json"
+if sim_image.is_file() and sim_json.is_file():
+ demo_figure(sim_image,245)
+ para("Recette du scénario automatique : capture réelle et fichier demo-simulation.json fournis avec les preuves de livraison. Les perturbations et inférences de démonstration sont des essais sur les images choisies, distincts des 3 000 images du test officiel et de ses métriques d'accuracy.", "SFSmall")
+else:
+ para("Les preuves de recette de la simulation multi-scénarios sont absentes de ce dossier de génération ; elles ne sont donc pas revendiquées dans ce PDF.", "SFSmall")
+
+# Attribution des responsables selon les issues et le tableau observés ; il ne
+# s'agit pas d'une attribution exclusive de chaque ligne de code ou mesure.
+# Les preuves du run sont des résultats intégrés de l'équipe.
+task_rows = [
+ (1,"Gémima – R1","Initialiser GitHub et coordonner","Terminé","Projects #10 ; scripts de configuration et audit."),
+ (2,"Gémima – R1","Étudier REINFORCE et comparateurs","À valider","docs/REINFORCE_METHOD.md ; validation documentaire ouverte."),
+ (3,"Gémima – R1","Protocole et récompense commune","À valider","docs/EVALUATION_PROTOCOL.md ; environnement V2 testé."),
+ (4,"Gémima – R1","Développer le Policy Network","Terminé","src/agents/reinforce.py ; tests/test_reinforce.py."),
+ (5,"Gémima – R1","Implémenter REINFORCE","Terminé","src/training/reinforce.py ; PR #34 fusionnée."),
+ (6,"Gémima – R1","Entraîner et optimiser REINFORCE","En cours","15 000 épisodes ; trois checkpoints gelés ; balayage LR/gamma/récompenses ouvert."),
+ (7,"Gémima – R1","Évaluer REINFORCE et convergence","Terminé","validation_selection.json pour les trois seeds ; section 2."),
+ (8,"Gémima – R1","Intégrer les contributions et contrôler ZIP","En cours","Code V2, CI et ZIP ; PR d'intégration ouverte."),
+ (9,"Aminata – R2","Télécharger et inventorier Intel","Terminé","data/README.md ; scripts/download_intel_v2.py."),
+ (10,"Aminata – R2","Analyse exploratoire des images","En cours","src/data/eda.py ; clôture de l'issue non revendiquée."),
+ (11,"Aminata – R2","Splits et prétraitement","Terminé","Manifeste SHA-256 ; tests/test_data_pipeline.py."),
+ (12,"Aminata – R2","Adapter le classificateur pré-entraîné","À valider","src/models/classifier.py ; PR #35 en brouillon."),
+ (13,"Aminata – R2","Entraîner et valider le classificateur","En cours","CNN ResNet18 gelé ; ablation GPU non attestée ici."),
+ (14,"Aminata – R2","Évaluer la baseline CNN","Terminé","Section 3 ; r4_multi_seed_summary.json."),
+ (15,"Aminata – R2","Publier modèle et interface de prédiction","Terminé","resnet18_best.pt ; modèle réellement chargé en CI."),
+ (16,"Elias – R3","Concevoir l'environnement Gymnasium","À valider","docs/ENVIRONMENT.md ; PR #36 en brouillon."),
+ (17,"Elias – R3","Gérer fenêtres et observations","À valider","src/environment/region_selection.py ; tests associés."),
+ (18,"Elias – R3","Implémenter les six actions","À valider","Action dans region_selection.py ; évaluation section 2."),
+ (19,"Elias – R3","Récompense et terminaison","À valider","region_selection.py ; protocole train/validation/test."),
+ (20,"Elias – R3","Tester l'environnement RL","Terminé","tests/test_region_selection_env.py ; CI scientifique."),
+ (21,"Elias – R3","Outils d'exploration et visualisation","Terminé","src/environment/visualization.py ; trajectory_metrics.py."),
+ (22,"Elias – R3","Valider environnement et trajectoires","Terminé","tests/test_trajectory_metrics.py ; section 2."),
+ (23,"Omar – R4","Contrôles CNN contre REINFORCE","Terminé","scripts/r4_evaluate.py ; tests/test_r4_evaluation.py."),
+ (24,"Omar – R4","Évaluer données complémentaires","Terminé","13 conditions R4 ; résultats par seed."),
+ (25,"Omar – R4","Protocole de comparaison CNN/RL","Terminé","docs/R4_EVALUATION.md ; sections 1 et 3."),
+ (26,"Omar – R4","Mesurer performances et coûts","Terminé","Section 3 ; accuracy, F1 macro et latence CPU."),
+ (27,"Omar – R4","Visualiser trajectoires et résultats","Terminé","figures R4 ; captures et trajectoire JSON."),
+ (28,"Omar – R4","Généralisation et robustesse","Terminé","Section 4 ; r4_multi_seed_summary.csv."),
+ (29,"Omar – R4","Développer la démonstration","À valider","Recette réelle et comparaison visuelle ; issue encore ouverte."),
+ (30,"Équipe","Rédiger et vérifier le rapport PDF","Terminé","Présent PDF ; script build_v2_report.py et captures."),
+ (31,"Équipe","Enregistrer la vidéo de démonstration","Terminé","MP4, video_provenance.json et preuves de recette."),
+ (32,"Équipe","Valider le rendu final et soumettre ZIP","En cours","ZIP avec contrôles d'intégrité ; aucune soumission officielle attestée.")
+]
+for title, rows in (("Annexe C — Répartition R1 / R2",task_rows[:15]),("Annexe D — Répartition R3 / R4 et livrables",task_rows[15:])):
+ story.append(PageBreak())
+ head(title)
+ para("Responsable assigné et statut observé le 20/12/2026. Pour chaque tâche, le lien RL renvoie à l'issue et à ses preuves ; les fichiers cités sont fournis dans le code ou les artefacts du ZIP. Les résultats scientifiques intégrés sont collectifs.", "SFSmall")
+ table([["Ticket / responsable","Tâche","Statut","Résultat / référence de preuve"]]+[
+  [issue(n)+"<br/>"+escape(owner),escape(t),escape(status),escape(proof)]
+  for n,owner,t,status,proof in rows
+ ],[91,131,64,179])
+ para("Une tâche « Terminé » correspond à une issue close lors du relevé. Une tâche encore ouverte n'est pas déclarée achevée, même lorsqu'un résultat intégré est disponible. La clôture de PR et la soumission officielle restent distinctes de la validation des expériences.", "SFSmall")
+
 def footer(canvas,doc):
  canvas.saveState(); canvas.setStrokeColor(colors.HexColor("#c8d6df")); canvas.line(48,40,548,40)
  canvas.setFont("Helvetica",7.5); canvas.setFillColor(colors.HexColor("#43566a")); canvas.drawString(48,27,"SceneFocus AI · Rapport V2 · provenance SHA-256"); canvas.drawRightString(548,27,str(doc.page)); canvas.restoreState()
 a.output.parent.mkdir(parents=True,exist_ok=True)
-SimpleDocTemplate(str(a.output),pagesize=A4,leftMargin=48,rightMargin=48,topMargin=44,bottomMargin=52).build(story,onFirstPage=footer,onLaterPages=footer)
+SimpleDocTemplate(str(a.output),pagesize=A4,leftMargin=48,rightMargin=48,topMargin=44,bottomMargin=52,title="SceneFocus AI — Rapport scientifique et annexes",author="Gémima Ondele, Yaye Aminata Diagne, Elias Cremniter, Omar Krarti",subject="REINFORCE, classification de scènes, validation scientifique et recette V2").build(story,onFirstPage=footer,onLaterPages=footer)
 print(f"Report written: {a.output}")

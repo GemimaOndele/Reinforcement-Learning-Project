@@ -1,15 +1,17 @@
 """Same-origin SceneFocus API; only verified checkpoints are served."""
 import os
+import io
 import json
 from pathlib import Path
 from functools import lru_cache
 from threading import Lock, BoundedSemaphore, Thread
 from queue import Queue
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageOps
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException, Header
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from src.scenefocus.inference import InferenceService, decode_image, flag_result, sha256_file, MAX_BYTES, CLASSES, top1, validate_probabilities
+from src.evaluation.perturbations import apply_perturbation
 
 ROOT = Path(__file__).resolve().parents[1]
 CNN = Path(os.getenv("SCENEFOCUS_CNN", str(ROOT / "outputs/resnet18_best.pt")))
@@ -256,6 +258,87 @@ def science():
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return {"runs": runs, "source": "offline R4 artifacts"}
+
+
+# Demo gallery: original scene assets ship with the frontend's Vite public directory.
+# Optional official Intel test files are exposed only if INTEL_ROOT is explicitly supplied;
+# raw Kaggle images are never committed. Gallery samples are not scientific accuracy results.
+GALLERY_LABELS = {
+    "buildings": "Architecture urbaine", "forest": "Forêt", "glacier": "Glacier",
+    "mountain": "Montagne", "sea": "Littoral", "street": "Rue urbaine",
+}
+GALLERY_SCENARIOS = {
+    "original": ("Original", "Aucune transformation.", "clean", None),
+    "blur": ("Flou gaussien", "Rayon : 3 px.", "blur", 3.0),
+    "bright": ("Surexposition", "Luminosité multipliée par 1,8.", "brightness", 1.8),
+    "noise": ("Bruit gaussien", "Écart-type : 35 sur 255.", "noise", 35.0),
+    "contrast": ("Contraste réduit", "Facteur de contraste : 0,45 (démo uniquement).", None, None),
+    "dark": ("Sous-exposition", "Luminosité multipliée par 0,4.", "brightness", 0.4),
+    "occlusion": ("Occultation", "Rectangle couvrant environ 30 % de la scène.", "occlusion", .30),
+    "jpeg": ("Compression JPEG", "Qualité de recompression : 8/100.", "jpeg", 8.0),
+}
+
+
+def gallery_items():
+    local = ROOT / "webapp/frontend/dist/gallery"
+    if not local.is_dir():
+        local = ROOT / "webapp/frontend/public/gallery"
+    items = {}
+    for key, label in GALLERY_LABELS.items():
+        path = local / f"{key}.jpg"
+        if path.is_file():
+            items[key] = (path, label, "Scène de démonstration originale (image synthétique)", None)
+    if os.getenv("INTEL_ROOT"):
+        root = Path(os.environ["INTEL_ROOT"])
+        test = root / "seg_test" / "seg_test"
+        if not test.is_dir():
+            test = root / "seg_test"
+        for key, label in GALLERY_LABELS.items():
+            samples = sorted((test / key).glob("*.jpg"))
+            if samples:
+                items[f"intel-{key}"] = (samples[0], f"{label} · Intel", "Intel Image Classification — test officiel, démonstration uniquement", key)
+    return items
+
+
+@app.get("/api/gallery")
+def gallery():
+    return {"images": [
+        {"id": key, "label": label, "url": f"/api/gallery/{key}", "source": source,
+         "description": source, "expected": expected}
+        for key, (_, label, source, expected) in gallery_items().items()
+    ], "scenarios": [
+        {"id": key, "label": label, "description": description}
+        for key, (label, description, _, _) in GALLERY_SCENARIOS.items()
+    ]}
+
+
+@app.get("/api/gallery/{image_id}")
+def gallery_image(image_id: str, scenario: str = "original"):
+    """Return exact transformed pixels consumed by both live CNN and REINFORCE."""
+    items = gallery_items()
+    if image_id not in items:
+        raise HTTPException(404, "Image de galerie inconnue")
+    if scenario not in GALLERY_SCENARIOS:
+        raise HTTPException(422, "Scénario inconnu")
+    path = items[image_id][0]
+    try:
+        # Keep original coordinates, avoid interpolation or an extra lossy encoding.
+        with Image.open(path) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+        if scenario == "contrast":
+            image = ImageEnhance.Contrast(image).enhance(.45)
+        else:
+            _, _, kind, severity = GALLERY_SCENARIOS[scenario]
+            if kind != "clean":
+                # Deterministic substreams shared with the scientific perturbation code.
+                image = Image.fromarray(apply_perturbation(image, kind, severity, seed=42, index=list(items).index(image_id)))
+        output = io.BytesIO()
+        image.save(output, format="PNG")
+    except (OSError, ValueError):
+        raise HTTPException(503, "Image de galerie indisponible")
+    return Response(output.getvalue(), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
 
 dist = ROOT / "webapp/frontend/dist"
 if dist.is_dir():

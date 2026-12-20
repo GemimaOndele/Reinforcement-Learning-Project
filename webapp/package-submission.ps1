@@ -51,6 +51,10 @@ try {
      if (!(Test-Path -LiteralPath $source -PathType Leaf) -or (Get-Item -LiteralPath $source).Length -eq 0) { throw "Missing demo evidence: $name" }
      Copy-Item -LiteralPath $source -Destination $evidence
    }
+   foreach ($name in @('05-simulation.png','demo-simulation.json')) {
+     $source = Join-Path $DemoEvidence $name
+     if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination $evidence }
+   }
    $renderedRoi = Join-Path $DemoEvidence 'demo-rendered-roi.json'
    if (Test-Path -LiteralPath $renderedRoi -PathType Leaf) { Copy-Item -LiteralPath $renderedRoi -Destination $evidence }
  }

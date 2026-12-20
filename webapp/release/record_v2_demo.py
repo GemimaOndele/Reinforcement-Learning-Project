@@ -66,6 +66,35 @@ with sync_playwright() as pw:
   if pause.is_visible(): pause.click()
  with page.expect_download() as dl: page.get_by_role("link",name="Exporter JSON").click()
  dl.value.save_as(out/"demo-analysis.json")
+ page.get_by_role("button",name="Simulation").click()
+ expect(page.get_by_test_id("simulation-launch")).to_be_enabled(timeout=30000)
+ page.locator(".sim-thumb").nth(1).click()
+ # Default: two curated scenes, original + blur + bright. Observe the actual HTTP responses,
+ # and assert the resulting UI evidence matches the server inference records.
+ sim_events=[]
+ def track_sim(response):
+  if response.url.endswith("/api/analyze/live") and response.request.method=="POST":
+   sim_events.append(response)
+ page.on("response",track_sim)
+ page.get_by_test_id("simulation-launch").click()
+ expect(page.get_by_test_id("simulation-completed")).to_have_text("6",timeout=180000)
+ expect(page.get_by_test_id("simulation-row")).to_have_count(6,timeout=30000)
+ expect(page.get_by_test_id("simulation-launch")).to_be_enabled(timeout=30000)
+ assert len(sim_events)==6 and all(r.ok for r in sim_events)
+ with page.expect_download() as sim_download: page.get_by_role("link",name="Exporter les résultats").click()
+ sim_download.value.save_as(out/"demo-simulation.json")
+ simulation=json.loads((out/"demo-simulation.json").read_text(encoding="utf-8"))
+ assert [r["scenario"]["id"] for r in simulation]==["original","blur","bright"]*2
+ assert len({r["image"]["id"] for r in simulation})==2
+ for trial,resp in zip(simulation,sim_events):
+  ev=[json.loads(line) for line in resp.text().splitlines() if line.strip()]
+  assert ev[0]["type"]=="started" and ev[-1]["type"]=="complete"
+  assert ev[-1]["analysis"]==trial["analysis"] and trial["analysis"]["result"]["focused"]
+ page.screenshot(path=str(out/"05-simulation.png"),full_page=True)
+ bad=context.request.post("http://127.0.0.1:8000/api/analyze/live",multipart={"file":{"name":"invalid.jpg","mimeType":"image/jpeg","buffer":b"not an image"},"steps":"10","threshold":"0.6"})
+ assert bad.status==400, f"Corrupted file expected HTTP 400, got {bad.status}"
+ page.wait_for_timeout(2500)
+ page.remove_listener("response",track_sim)
  page.get_by_role("button",name="Dashboard").click()
  expect(page.get_by_text("Distribution des scènes",exact=True)).to_be_visible()
  page.screenshot(path=str(out/"01-dashboard.png"))
@@ -94,5 +123,5 @@ duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","
 if duration<20 or mp4.stat().st_size<100000: raise RuntimeError("Demo video unexpectedly short or empty")
 analysis=json.loads((out/"demo-analysis.json").read_text(encoding="utf-8"))
 if analysis.get("persisted") is not True or not analysis.get("result",{}).get("focused"): raise RuntimeError("Demo did not exercise real REINFORCE and PostgreSQL persistence")
-(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered)},indent=2),encoding="utf-8")
+(out/"video_provenance.json").write_text(json.dumps({"scope":"actual React/TypeScript + FastAPI browser recording","image_path":row["filepath"],"split":"official test","database":"PostgreSQL","real_inference":True,"rl_policy":True,"duration_seconds":duration,"audio":"none","transport":"live NDJSON","live_frame_count":len(live_frames),"visual_comparison":True,"rendered_roi_windows":len(rendered),"automatic_simulation":True,"simulation_cases":len(simulation)},indent=2),encoding="utf-8")
 print(f"Demo written: {mp4} ({duration:.1f}s)")

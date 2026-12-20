@@ -59,3 +59,20 @@ Check the trained-inference job separately; a skipped job is not evidence of tra
 
 ## GPU fallback policy
 Keep the active CPU evaluation running. For future R4 retries, Kaggle or Colab GPU may be used with the same frozen CNN, policy, manifest, official test split, perturbation seeds and evaluation arguments. Record the source commit, checkpoint hashes, device and library versions. Compare a small CPU/GPU parity sample before full evaluation; report latency separately by device. Do not select policies using test metrics. GCP GPU provisioning requires verified quota and explicit cost approval; no paid resources are assumed. Keep external results separate from the original Actions run until provenance and completeness are verified.
+
+## Simulation automatique (V2)
+
+Ouvrir **Simulation** depuis le menu. Sélectionner une ou plusieurs images et les
+scénarios (original, flou, luminosité +/−, bruit, contraste, occultation, JPEG),
+puis cliquer sur **Lancer la simulation**. Chaque combinaison déclenche une
+véritable requête NDJSON vers FastAPI avec les pixels transformés côté serveur.
+Le CNN et REINFORCE reçoivent la même entrée. Le cadre et le zoom suivent les
+fenêtres du moteur ; le rythme de présentation est distinct de la latence mesurée.
+Les KPI et le tableau comparatif se mettent à jour à chaque résultat. Export JSON
+disponible. Arrêter termine l'essai en cours puis empêche les suivants.
+
+La galerie de base contient six images synthétiques originales ; `INTEL_ROOT`
+permet d'ajouter des images du test officiel depuis un dataset local autorisé.
+Ces essais interactifs ne constituent pas une mesure d'accuracy scientifique.
+La CI de livraison teste plusieurs images et scénarios, rejette une image
+corrompue, exporte les résultats et enregistre la véritable interface en MP4.

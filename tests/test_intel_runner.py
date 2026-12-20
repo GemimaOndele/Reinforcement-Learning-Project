@@ -83,11 +83,12 @@ def test_real_r2_r3_interfaces_with_synthetic_fixture(tmp_path):
                     "--manifest", str(manifest), "--classifier", str(cnn),
                     "--output-dir", str(out), "--episodes", "2", "--batch-size", "2",
                     "--eval-episodes", "1", "--eval-every-updates", "1",
-                    "--validation-limit", "6", "--max-steps", "2", "--device", "cpu"],
+                    "--validation-limit", "6", "--max-steps", "2", "--initial-window-ratio", "1.0", "--device", "cpu"],
                    check=True)
     report = json.loads((out / "validation_selection.json").read_text())
     assert report["test_used_for_selection"] is False
     assert report["full_validation"]["images"] == 6
+    assert report["environment_kwargs"]["initial_window_ratio"] == 1.0
     assert (out / "best_reinforce_checkpoint.pt").is_file()
     assert len(report["classifier_sha256"]) == 64
 
@@ -104,3 +105,4 @@ def test_real_r2_r3_interfaces_with_synthetic_fixture(tmp_path):
         (confidence_out / "validation_selection.json").read_text()
     )
     assert confidence_report["train_reward_mode"] == "confidence"
+    assert confidence_report["environment_kwargs"]["initial_window_ratio"] == 0.75

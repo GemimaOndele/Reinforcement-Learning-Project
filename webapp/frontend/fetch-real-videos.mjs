@@ -6,7 +6,7 @@ const sources=[
  {id:'mumbai-street',label:'Rue de Mumbai · Inde',author:'Nicolas Vigier',license:'CC0 1.0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/',sourceUrl:'https://commons.wikimedia.org/wiki/File:Street_in_Mumbai_(video)_01.webm',download:'https://upload.wikimedia.org/wikipedia/commons/b/bc/Street_in_Mumbai_%28video%29_01.webm'},
  {id:'aberffraw-beach',label:'Plage d’Aberffraw · Pays de Galles',author:'gails_pictures (Flickr)',license:'CC BY 2.0',licenseUrl:'https://creativecommons.org/licenses/by/2.0/',sourceUrl:'https://commons.wikimedia.org/wiki/File:Very_windy_beach..webm',download:'https://upload.wikimedia.org/wikipedia/commons/e/ed/Very_windy_beach..webm'},
 ];
-const dest=resolve('public/videos'), catalog=resolve('src/realVideoCatalog.json');
+const dest=resolve('public/videos'), catalog=resolve('src/realVideoCatalog.ts');
 await mkdir(dest,{recursive:true});
 const maxBytes=20*1024*1024;
 async function getClip(s){
@@ -25,7 +25,7 @@ async function getClip(s){
  }catch(e){await rm(temp,{force:true});await rm(file,{force:true});console.warn('Optional footage unavailable:',s.id,e.message);return null;}
 }
 const clips=process.env.SCENEFOCUS_SKIP_REAL_VIDEOS==='1'?[]:(await Promise.all(sources.map(getClip))).filter(Boolean);
-await writeFile(catalog,JSON.stringify(clips,null,2)+'\n');
+await writeFile(catalog,'export default '+JSON.stringify(clips,null,2)+';\n');
 await writeFile(resolve(dest,'real-video-provenance.json'),JSON.stringify(clips,null,2)+'\n');
 console.log('Real footage available:',clips.map(c=>c.id).join(', ')||'none; synthetic fallback remains available');
 if(process.env.SCENEFOCUS_REQUIRE_REAL_VIDEOS==='1'&&clips.length!==sources.length)process.exitCode=1;

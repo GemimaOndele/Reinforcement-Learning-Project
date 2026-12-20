@@ -112,7 +112,7 @@ with sync_playwright() as pw:
  for seed in (42,43,44):
   seed_select.select_option(f"seed_{seed}")
   expect(seed_select).to_have_value(f"seed_{seed}")
-  expect(page.locator("tbody tr").first).to_be_visible()
+  expect(page.get_by_role("table").get_by_role("row").nth(1)).to_be_visible()
   page.wait_for_timeout(1500)
  page.screenshot(path=str(out/"04-science.png"))
  page.wait_for_timeout(6000)

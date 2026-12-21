@@ -11,7 +11,10 @@ def _write_seed(root, seed):
     folder = root / "r4" / f"seed_{seed}"
     folder.mkdir(parents=True)
     (folder / "r4_summary.json").write_text(json.dumps({
-        "meta": {"policy_seed": seed, "split": "test"},
+        "meta": {
+            "policy_seed": seed, "split": "test", "images": 3000,
+            "classifier_sha256": "c" * 64, "manifest_sha256": "m" * 64,
+        },
         "conditions": {
             "clean": {
                 "methods": {

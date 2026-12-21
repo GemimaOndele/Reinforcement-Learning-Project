@@ -52,7 +52,7 @@ def validate_base(stage):
         assert e["path"] not in paths
         paths.add(e["path"])
     assert paths == {p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file() and p != stage/"FILE_MANIFEST.json"}
-    assert (stage/"CODE_COMMIT.txt").read_text(encoding="utf-8-sig").strip() == "63e2c40bbeaa1d8096b98c0cf6dc6c8af18466c5"
+    assert (stage/"CODE_COMMIT.txt").read_text(encoding="utf-8-sig").strip() == "ea6bc9f802b0156621ef26eca8686c332a96d5ab"
     assert (stage/"Rapport.pdf").is_file() and (stage/"Demonstration.mp4").is_file()
 
 def appendix(path, summary, r2):
@@ -83,7 +83,7 @@ def appendix(path, summary, r2):
     story.extend([tbl(rows,[130,110,110,110]),Spacer(1,8),
         Paragraph("Les nouveaux checkpoints CPU sont archivés et ne sont pas les anciens checkpoints T4. Les résultats GPU observés le 20/12 (macro-F1 test 92,9014 % et 92,8187 %) ne sont pas utilisés pour remplacer le modèle gelé. Ablation mono-seed, pas de test statistique de supériorité.",styles["BodySmall"]),
         Paragraph("F.3 Traçabilité et EDA",styles["Heading2"]),
-        Paragraph("GitHub Actions : R1/R3 50728203445 ; R2 50728266384 ; galerie 50728747945 (24 images train, six classes, SHA-256 vérifiés). Les photos sources ne sont pas redistribuées. Le dossier complementary contient les JSON/CSV, checkpoints R2, provenance, sources et liens des artefacts. La recette principale et le déploiement restent au SHA 63e2c40. Approbations de l'équipe et remise officielle restent distinctes.",styles["BodySmall"])])
+        Paragraph("GitHub Actions : R1/R3 50728203445 ; R2 50728266384 ; galerie 50728747945 (24 images train, six classes, SHA-256 vérifiés). Les photos sources ne sont pas redistribuées. Le dossier complementary contient les JSON/CSV, checkpoints R2, provenance, sources et liens des artefacts. La recette principale du contrôleur visuel correspond au SHA ea6bc9f. Approbations de l'équipe et remise officielle restent distinctes.",styles["BodySmall"])])
     SimpleDocTemplate(str(path),pagesize=A4,leftMargin=48,rightMargin=48,topMargin=36,bottomMargin=36).build(story)
     assert len(PdfReader(path).pages)==1
 
@@ -125,7 +125,7 @@ def main():
     writer.append(original); writer.append(comp/"Annexe_F.pdf")
     with (stage/"Rapport.pdf").open("wb") as f: writer.write(f)
     reader=PdfReader(stage/"Rapport.pdf"); assert len(reader.pages)==len(original.pages)+1 and "Validations complémentaires" in reader.pages[-1].extract_text()
-    provenance={"base_code_commit":"63e2c40bbeaa1d8096b98c0cf6dc6c8af18466c5","base_run":50680072652,"base_zip_sha256":sha(base),"r1r3_run":50728203445,"r2_run":50728266384,"gallery_run":50728747945,"model_replaced":False,"submission_confirmed":False}
+    provenance={"base_code_commit":"ea6bc9f802b0156621ef26eca8686c332a96d5ab","base_run":50762148949,"base_zip_sha256":sha(base),"r1r3_run":50728203445,"r2_run":50728266384,"gallery_run":50728747945,"model_replaced":False,"submission_confirmed":False}
     (comp/"PROVENANCE.json").write_text(json.dumps(provenance,indent=2))
     (stage/"FILE_MANIFEST.json").unlink()
     files=sorted(p for p in stage.rglob("*") if p.is_file())

@@ -22,7 +22,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 50680072652
+          run-id: 50762148949
           name: SceneFocus-AI-final-submission
           path: base
       - uses: actions/download-artifact@v4
@@ -52,7 +52,7 @@ jobs:
           from pathlib import Path
           repo="GemimaOndele/Reinforcement-Learning-Project"
           runs={}
-          for run,expected in [(50680072652,1),(50728203445,19),(50728266384,5),(50728747945,1)]:
+          for run,expected in [(50762148949,1),(50728203445,19),(50728266384,5),(50728747945,1)]:
               v=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs/{run}"],text=True))
               assert v["conclusion"]=="success"
               artifacts=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100"],text=True))["artifacts"]

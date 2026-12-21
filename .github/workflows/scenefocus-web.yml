@@ -32,6 +32,8 @@ jobs:
           python -c "from fastapi.testclient import TestClient; from webapp.api import app; c=TestClient(app); assert c.get('/healthz').status_code==200; assert c.get('/api/status').json()['mode']=='absent'; assert c.get('/').status_code==200; assert c.post('/api/analyze',files={'file':('bad.png',b'invalid','image/png')}).status_code==400"
       - name: Verify real gallery pixels and scenarios
         run: python -m pytest -q tests/test_gallery.py
+      - name: Verify R4 artifact completeness and provenance handling
+        run: python -m pytest -q tests/test_science_api.py
       - name: Verify the scientific release gate with complete and corrupted synthetic reports
         run: |
           python - <<'PY'

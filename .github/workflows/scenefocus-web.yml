@@ -120,10 +120,12 @@ jobs:
               p = Path(tmp) / "v2-r4-test-seed-42"
               p.mkdir()
               # Synthetic contract fixture, not a scientific result.
-              payload = {"meta": {"policy_seed": 42, "split": "test"}, "conditions": {"clean": {"methods": {"full_image": {"accuracy": .8, "macro_f1": .79, "mean_latency_ms": 12}}}}}
+              payload = {"meta": {"policy_seed": 42, "split": "test", "images": 3000, "classifier_sha256": "c" * 64, "manifest_sha256": "m" * 64}, "conditions": {"clean": {"methods": {"full_image": {"accuracy": .8, "macro_f1": .79, "mean_latency_ms": 12}}}}}
               (p / "r4_summary.json").write_text(json.dumps(payload))
-              runs = TestClient(app).get("/api/science").json()["runs"]
+              science = TestClient(app).get("/api/science").json()
+              runs = science["runs"]
               assert len(runs) == 1 and runs[0]["seed"] == "seed_42"
+              assert science["complete"] is False and science["missing_seeds"] == [43, 44]
               assert runs[0]["rows"][0]["accuracy"] == .8
               payload["meta"]["split"] = "validation"
               (p / "r4_summary.json").write_text(json.dumps(payload))

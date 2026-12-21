@@ -61,3 +61,10 @@ Après ce nettoyage, le pool train unique contient **14 006 images**. Avec une s
 | Test officiel | 3 000 | 437 | 474 | 553 | 525 | 510 | 501 |
 
 Ces effectifs sont calculés depuis l'archive fournie avec la politique de nettoyage documentée. Le workflow V2 doit régénérer le CSV et confirmer ces valeurs avant l'entraînement. Le détail des collisions est dans `outputs/duplicate_label_audit.json` et les statistiques dans `outputs/eda_report.json`.
+
+
+## Galerie d'exemples — validation réelle du 21/12/2026
+
+Une galerie reproductible de 24 exemples (4 par classe) a été générée à partir du split train uniquement. La sélection est déterministe ; le script vérifie les empreintes SHA-256 du manifeste et des images et écrit un fichier JSON de provenance. La recette réelle GitHub Actions [50728747945](https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/50728747945) a réussi sur le manifeste Intel gelé : 24 images, 6 classes et empreintes vérifiées. L'artefact de provenance est [17407013870](https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/50728747945/artifacts/17407013870), SHA-256 `c4ad515d15077eb551e0ac567adb3e39c4f3c0161bbbaa8b8f7ddf2af8d2ed88`.
+
+Les fichiers image ne sont pas republiés dans le dépôt tant que la licence de redistribution du dataset n'est pas confirmée ; la galerie peut être régénérée localement avec le script versionné `docs/generate_eda_gallery.py`.

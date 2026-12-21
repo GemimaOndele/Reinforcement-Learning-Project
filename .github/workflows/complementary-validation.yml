@@ -24,7 +24,7 @@ jobs:
       max-parallel: 8
       matrix:
         seed: [42, 43, 44]
-        config: [baseline, window075, lower_lr, lower_gamma, confidence_reward]
+        config: [baseline, legacy_window075, legacy_window100, lower_lr, lower_gamma, confidence_reward]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,20 +51,24 @@ jobs:
           CONFIG: ${{ matrix.config }}
           SEED: ${{ matrix.seed }}
         run: |
-          lr=0.0001; gamma=0.99; reward=label; ratio=1.0
+          lr=0.0001; gamma=0.99; reward=label; ratio=1.0; protocol=relative_v2; flags=(--exploration-v2 --entropy-coef 0.01)
           case "$CONFIG" in
             baseline) ;;
-            window075) ratio=0.75 ;;
+            legacy_window075) ratio=0.75; protocol=legacy; flags=() ;;
+            legacy_window100) protocol=legacy; flags=() ;;
             lower_lr) lr=0.00005 ;;
             lower_gamma) gamma=0.95 ;;
             confidence_reward) reward=confidence ;;
             *) exit 1 ;;
           esac
-          mkdir -p result
-          printf '{"config":"%s","seed":%s,"episodes":1000,"learning_rate":%s,"gamma":%s,"reward":"%s","initial_window_ratio":%s,"scientific_run_id":50548364859,"source_commit":"63e2c40bbeaa1d8096b98c0cf6dc6c8af18466c5"}\n' "$CONFIG" "$SEED" "$lr" "$gamma" "$reward" "$ratio" > result/protocol.json
-          python -m pip freeze > result/environment_versions.txt
-          sha256sum cnn/data_manifest.csv cnn/resnet18_best.pt > result/input_sha256.txt
-          python scripts/run_reinforce_intel.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --output-dir result --exploration-v2 --entropy-coef 0.01 --seed "$SEED" --episodes 1000 --batch-size 8 --eval-every-updates 25 --validation-limit 300 --validation-sample-seed 42 --initial-window-ratio "$ratio" --learning-rate "$lr" --gamma "$gamma" --train-reward-mode "$reward" --device cpu
+          mkdir -p result_metadata
+          printf '{"config":"%s","seed":%s,"episodes":1000,"learning_rate":%s,"gamma":%s,"reward":"%s","initial_window_ratio":%s,"scientific_run_id":50548364859,"source_commit":"63e2c40bbeaa1d8096b98c0cf6dc6c8af18466c5"}\n' "$CONFIG" "$SEED" "$lr" "$gamma" "$reward" "$ratio" > result_metadata/protocol.json
+          python -m pip freeze > result_metadata/environment_versions.txt
+          sha256sum cnn/data_manifest.csv cnn/resnet18_best.pt > result_metadata/input_sha256.txt
+          python scripts/run_reinforce_intel.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --output-dir result "${flags[@]}" --seed "$SEED" --episodes 1000 --batch-size 8 --eval-every-updates 25 --validation-limit 300 --validation-sample-seed 42 --initial-window-ratio "$ratio" --learning-rate "$lr" --gamma "$gamma" --train-reward-mode "$reward" --device cpu
+      - name: Attach protocol metadata
+        if: always()
+        run: mkdir -p result && cp -a result_metadata/. result/
       - name: Plot real training logs
         if: success()
         run: python scripts/plot_reinforce.py --run-dir result
@@ -90,7 +94,7 @@ jobs:
           import json, csv, statistics, hashlib, pathlib
           root = pathlib.Path('inputs')
           out = pathlib.Path('summary'); out.mkdir()
-          configs = ['baseline','window075','lower_lr','lower_gamma','confidence_reward']
+          configs = ['baseline','legacy_window075','legacy_window100','lower_lr','lower_gamma','confidence_reward']
           seeds = [42,43,44]
           rows=[]; missing=[]
           for cfg in configs:
@@ -104,6 +108,7 @@ jobs:
                   assert r['seed']==seed and r['episodes']==1000 and r['test_used_for_selection'] is False
                   assert r['commit']==protocol['source_commit'] and protocol['config']==cfg
                   assert r['environment_kwargs']['initial_window_ratio']==protocol['initial_window_ratio']
+                  assert r['exploration_v2'] == (not cfg.startswith('legacy_'))
                   assert r['learning_rate']==protocol['learning_rate'] and r['gamma']==protocol['gamma'] and r['train_reward_mode']==protocol['reward']
                   assert r['classifier_sha256']=='6cb6facd61264a1e39e4e5224f01169a6bf37c5fde6e5ba5c5e34a605343af8a'
                   assert hashlib.sha256((d/'best_reinforce_checkpoint.pt').read_bytes()).hexdigest()==r['selected_policy_sha256']
@@ -118,7 +123,7 @@ jobs:
                   for k in ('macro_f1','accuracy','mean_steps'):
                       g[k+'_mean']=statistics.mean([r[k] for r in rr]); g[k+'_std']=statistics.pstdev([r[k] for r in rr])
                   groups.append(g)
-          (out/'complementary_results.json').write_text(json.dumps({'protocol':'one-factor exploratory validation, 1000 episodes, no test selection','complete':not missing,'runs':rows,'groups':groups,'missing':missing},indent=2))
+          (out/'complementary_results.json').write_text(json.dumps({'protocol':'V2 full-frame one-factor exploratory validation and separate paired legacy window comparison, 1000 episodes, no test selection','complete':not missing,'runs':rows,'groups':groups,'missing':missing},indent=2))
           with (out/'complementary_results.csv').open('w',newline='') as f:
               w=csv.DictWriter(f,fieldnames=['config','seed','manifest_sha256','macro_f1','accuracy','mean_steps']);w.writeheader();w.writerows(rows)
           print('Complete eligible runs:',len(rows),'/',len(configs)*len(seeds))

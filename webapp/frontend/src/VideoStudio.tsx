@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {followScene} from './screenDirector';
 import './VideoStudio.css';
 import realVideoCatalog from './realVideoCatalog';
 
@@ -46,6 +47,11 @@ async function capture(video:HTMLVideoElement,at:number,signal:AbortSignal){
 
 export default function VideoStudio({mode,onResult,workspace='',autoStartToken=0,onFinished,onRunningChange}:Props){
  const [source,setSource]=useState<Source>(clips[0]),[sampleCount,setSampleCount]=useState(3),[duration,setDuration]=useState<number|null>(null),[running,setRunning]=useState(false),[phase,setPhase]=useState('Prêt'),[error,setError]=useState(''),[targetCount,setTargetCount]=useState(0),[observations,setObservations]=useState<Observation[]>([]),[current,setCurrent]=useState<{timestamp:number;preview:string;width:number;height:number}|null>(null),[prediction,setPrediction]=useState<Prediction|null>(null),[focused,setFocused]=useState<Prediction|null>(null),[frames,setFrames]=useState<Frame[]>([]),[finalBox,setFinalBox]=useState<number[]|undefined>();
+ useEffect(()=>{if(!running&&phase!=='Échantillonnage terminé'&&phase!=='Image enregistrée')return;
+  if(phase==='Résultat enregistré'||phase==='Échantillonnage terminé'){followScene('.video-results .video-panel-title','Observations vidéo · '+observations.length+'/'+targetCount);return}
+  if(phase.startsWith('Extraction')||phase==='Décodage de la vidéo'){followScene('.video-player-wrap video',phase);return}
+  followScene(frames.length?'.video-roi, .video-workbench':'.video-workbench',phase);
+ },[running,phase,frames.length,observations.length,targetCount]);
  const player=useRef<HTMLVideoElement>(null),busy=useRef(false),stop=useRef(false),abortRef=useRef<AbortController|null>(null),frameUrls=useRef<string[]>([]),localUrl=useRef<string|null>(null),mounted=useRef(true),token=useRef(0);
  const handlers=useRef({onResult,onFinished,onRunningChange});handlers.current={onResult,onFinished,onRunningChange};
  const clear=()=>{frameUrls.current.forEach(URL.revokeObjectURL);frameUrls.current=[];setObservations([]);setCurrent(null);setPrediction(null);setFocused(null);setFrames([]);setFinalBox(undefined);setTargetCount(0)};
@@ -91,7 +97,7 @@ export default function VideoStudio({mode,onResult,workspace='',autoStartToken=0
      if(!line.trim())return;aborted(signal);const item=JSON.parse(line);
      if(item.type==='started'){setCurrent({timestamp:shot.timestamp,preview,width:item.width,height:item.height})}
      else if(item.type==='baseline'){setPrediction(item.prediction);setPhase('Exploration REINFORCE')}
-     else if(item.type==='frame'){setFrames(old=>[...old,item.frame]);setPhase(actionLabels[String(item.frame.action).toLowerCase()]??item.frame.action);await new Promise<void>(r=>window.setTimeout(r,160))}
+     else if(item.type==='frame'){setFrames(old=>[...old,item.frame]);setPhase(actionLabels[String(item.frame.action).toLowerCase()]??item.frame.action);await new Promise<void>(r=>window.setTimeout(r,650))}
      else if(item.type==='complete'){result={...item.analysis,media:{kind:'video',label:selected.label,timestamp_seconds:shot.timestamp}};setPrediction(item.analysis.result.baseline);setFocused(item.analysis.result.focused);setFinalBox(item.analysis.result.final_window);setFrames(item.analysis.result.trajectory);setPhase('Résultat enregistré')}
      else if(item.type==='error')throw Error(item.message??'Erreur moteur');
     };
@@ -101,9 +107,9 @@ export default function VideoStudio({mode,onResult,workspace='',autoStartToken=0
     }finally{reader.releaseLock()}
     aborted(signal);if(!result)throw Error('Flux interrompu avant le résultat final.');
     const analysis:Analysis=result;
-    setObservations(old=>[...old,{timestamp:shot.timestamp,preview,analysis}]);handlers.current.onResult(analysis);
+    setObservations(old=>[...old,{timestamp:shot.timestamp,preview,analysis}]);handlers.current.onResult(analysis);await new Promise<void>(r=>window.setTimeout(r,1400));
    }
-   success=!stop.current;setPhase(success?'Échantillonnage terminé':'Analyse arrêtée');
+   success=!stop.current;setPhase(success?'Échantillonnage terminé':'Analyse arrêtée');if(success)await new Promise<void>(r=>window.setTimeout(r,1300));
   }catch(e){if(mounted.current&&!signal.aborted){setError(e instanceof Error?e.message:String(e));setPhase('Analyse interrompue')}}finally{
    decoderVideo.pause();decoderVideo.removeAttribute('src');decoderVideo.load();
    busy.current=false;abortRef.current=null;if(mounted.current){setRunning(false);handlers.current.onRunningChange?.(false);handlers.current.onFinished?.(success)}

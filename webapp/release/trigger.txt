@@ -1,16 +1,1 @@
-SceneFocus V2 — final delivery with synchronized visual comparison.
-Scientific run: 50548364859 (unchanged).
-Verifies actual rendered ROI windows from NDJSON and final crop.
-Interactive batch simulation: real curated scenes, original/blur/brightness and real model results; report annexes.
-2026-12-20: regenerate after visible scientific table selector correction.
-2026-12-20: immersive supervision, authentic ROI zoom and replay, updated project snapshot; regenerate delivery.
-2026-12-20: add gallery selection in Analyse and exercise actual inference from gallery.
-2026-12-20: correct chart contrast in immersive mode after live visual review.
-2026-12-20: global control room, enlarged comparisons, video samples, operational/scientific dashboards and CSV BI exports; validate live model receipts.
-2026-12-20: explicit multimedia evidence annex and PDF validation; retain all deliverables.
-2026-12-20: add verified Data Studio annex and offline BigQuery schema/queries; regenerate submission from existing scientific run.
-
-2026-12-20: regenerate PDF and ZIP with verified native BigQuery source and Data Studio dashboard (162 rows, 54 groups).
-2026-12-20 regenerate final submission: automatic follow scroll, licensed actual videos, verified media provenance.
-
-2026-12-20: rerun delivery after restoring generated catalog source; actual browser demo and PDF were successful.
+2026-12-21: verify autonomous screen director on real inference and record updated submission

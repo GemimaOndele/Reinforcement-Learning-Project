@@ -90,11 +90,19 @@ with sync_playwright() as pw:
   if response.url.endswith("/api/analyze/live") and response.request.method=="POST":
    sim_events.append(response)
  page.on("response",track_sim)
+ # Capture actual UI-driven stage transitions, without scrolling from the test.
+ page.evaluate("""() => {window.__directorTrace=[]; window.addEventListener('scenefocus:follow',e=>{const d=e.detail; setTimeout(()=>{const t=Array.from(document.querySelectorAll(d.selector)).find(x=>x.getClientRects().length); const modal=document.querySelector('.supervision-mode'); const cursor=document.querySelector('[data-testid=director-pointer]'); window.__directorTrace.push({selector:d.selector,label:d.label,scrollY:window.scrollY,modalY:modal?.scrollTop??0,top:t?.getBoundingClientRect().top??null,cursor:!!cursor})},500)})}""")
  page.get_by_test_id("simulation-cinematic").click()
  expect(page.get_by_test_id("simulation-console")).to_have_class("sim-console supervision-mode")
  expect(page.get_by_test_id("simulation-completed")).to_have_text("6",timeout=180000)
  expect(page.get_by_test_id("simulation-row")).to_have_count(6,timeout=30000)
  expect(page.get_by_test_id("simulation-launch")).to_be_enabled(timeout=30000)
+ expect(page.get_by_test_id("director-pointer")).to_be_visible()
+ page.wait_for_timeout(800)
+ trace = page.evaluate("window.__directorTrace")
+ assert any("sim-roi" in e["selector"] for e in trace), trace
+ assert any("sim-results" in e["selector"] and e["modalY"]>0 for e in trace), trace
+ assert any(e["cursor"] for e in trace), trace
  page.screenshot(path=str(out/"06-supervision.png"))
  # Verify actual rendered dark chart contrast (WCAG luminance) and enlarged stage.
  chart=page.locator(".sim-charts > div").first
@@ -176,6 +184,7 @@ with sync_playwright() as pw:
   page.wait_for_function("() => {const v=document.querySelector('[data-testid=video-player]');return v && v.readyState>=1 && v.duration>0 && v.videoWidth>0}",timeout=30000)
   shutil.copyfile(file,out/file.name)
  if catalog_path.is_file(): shutil.copyfile(catalog_path,out/catalog_path.name)
+ page.evaluate("window.__directorTrace=[]")
  page.get_by_test_id("global-auto-launch").click()
  expect(page.get_by_text("Démonstration terminée : 6 simulations, 1 analyse et 3 images vidéo",exact=True)).to_be_visible(timeout=240000)
  expect(page.get_by_test_id("video-completed")).to_have_text("3")
@@ -185,6 +194,12 @@ with sync_playwright() as pw:
  for r in auto_responses:
   events=[json.loads(line) for line in r.text().splitlines() if line.strip()]
   assert events[0]["type"]=="started" and events[-1]["type"]=="complete" and events[-1]["analysis"]["result"]["focused"]
+ page.wait_for_timeout(900)
+ director_trace=page.evaluate("window.__directorTrace")
+ for target in ("sim-results","result-deck","video-results","dash-kpis"):
+  assert any(target in row["selector"] and row["cursor"] for row in director_trace), (target,director_trace)
+ assert max(row["scrollY"] for row in director_trace)-min(row["scrollY"] for row in director_trace)>200, director_trace
+ (out/"demo-screen-director.json").write_text(json.dumps(director_trace,indent=2),encoding="utf-8")
  page.locator("#supervision-simulation .sim-stage").scroll_into_view_if_needed()
  page.screenshot(path=str(out/"08-global-supervision.png"))
  page.get_by_test_id("video-roi").scroll_into_view_if_needed()

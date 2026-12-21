@@ -128,3 +128,19 @@ table{width:100%;border-collapse:collapse;margin-top:16px;font-variant-numeric:t
 .analysis-expanded .studio{grid-column:1/-1}.analysis-expanded .comparison-workbench{padding:14px}
 @media(max-width:850px){.global-supervision main{padding:12px}.global-supervision header{position:static}.global-header-actions .header-chip{display:none}:is(.supervision-mode,.supervision-embedded) .sim-grid{grid-template-columns:1fr}:is(.supervision-mode,.supervision-embedded) .sim-library,:is(.supervision-mode,.supervision-embedded) .sim-metrics{grid-column:1}:is(.supervision-mode,.supervision-embedded) .sim-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.analysis-expanded{padding:8px}.global-supervision .comparison-workbench .viewer,.analysis-expanded .comparison-workbench .viewer{min-height:240px}}
+
+/* Event-driven camera director: pointer is a visual annotation, never a fake click. */
+.focused-workspace{grid-template-columns:160px minmax(0,1fr)}
+.focused-workspace main{max-width:none;padding:16px 20px 60px}
+.focused-workspace .comparison-workbench .viewer{min-height:clamp(280px,36vw,570px);height:auto}
+.focused-workspace .sim-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.focused-workspace .sim-stage{grid-row:1;grid-column:1/-1}
+.focused-workspace .sim-library{grid-column:1}.focused-workspace .sim-metrics{grid-column:2}
+.director-controls{position:fixed;bottom:15px;right:15px;display:flex;gap:6px;z-index:2100;padding:6px;background:#102732;color:#e3f8f6;border:1px solid #42b49e;border-radius:12px;box-shadow:0 6px 26px #0005}
+.director-controls button{min-height:34px;padding:8px 12px;font-size:12px}
+.director-pointer{position:fixed;z-index:2050;pointer-events:none;display:flex;align-items:flex-start;gap:7px;transform:translate(-9px,-9px);transition:left .16s linear,top .16s linear;filter:drop-shadow(0 2px 3px #0008)}
+.director-arrow{font-size:30px;color:#44f2d1;line-height:1;transform:rotate(-135deg);text-shadow:1px 1px #073a36,-1px -1px #073a36}
+.director-label{background:#102e36;color:#e9fff9;border:1px solid #65dcc6;border-radius:5px;font-weight:650;font-size:11px;padding:7px 9px;max-width:180px;white-space:normal;transform:translateY(12px)}
+.director-target{outline:2px solid #41e0c3;outline-offset:3px;scroll-margin:100px 20px 60px}
+@media(max-width:850px){.focused-workspace{grid-template-columns:1fr}.focused-workspace .sim-grid{grid-template-columns:1fr}.focused-workspace .sim-metrics{grid-column:1}.director-controls{bottom:8px;right:8px}}
+@media(prefers-reduced-motion:reduce){.director-pointer{transition:none}}

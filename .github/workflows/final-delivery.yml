@@ -149,6 +149,7 @@ jobs:
             delivery/demo/demo-simulation.json
             delivery/demo/demo-history.csv
             delivery/demo/demo-video-observations.json
+            delivery/demo/demo-screen-director.json
             delivery/demo/video_provenance.json
             delivery/demo/real-video-provenance.json
             delivery/demo/mumbai-street.webm

@@ -507,3 +507,20 @@ def test_manifest_factory_forwards_initial_window_ratio(tmp_path, ratio):
         assert y1 - y0 == round(100 * ratio)
     finally:
         env.close()
+
+
+def test_lazy_image_dataset_supports_slices(tmp_path):
+    from PIL import Image
+    from src.environment import ImagePathDataset
+
+    paths = []
+    for index in range(3):
+        path = tmp_path / f"{index}.png"
+        Image.fromarray(np.full((5, 7, 3), index, dtype=np.uint8)).save(path)
+        paths.append(path)
+
+    dataset = ImagePathDataset(paths)
+    images = dataset[1:]
+    assert len(images) == 2
+    assert [int(image[0, 0, 0]) for image in images] == [1, 2]
+    assert dataset[:1][0].shape == (5, 7, 3)

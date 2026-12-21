@@ -257,7 +257,17 @@ def science():
             seen.add(seed)
         except (OSError, ValueError, KeyError, TypeError):
             continue
-    return {"runs": runs, "source": "offline R4 artifacts"}
+    expected_seeds = [42, 43, 44]
+    available_seeds = sorted(seen)
+    missing_seeds = [seed for seed in expected_seeds if seed not in seen]
+    return {
+        "runs": runs,
+        "source": "offline R4 artifacts",
+        "expected_seeds": expected_seeds,
+        "available_seeds": available_seeds,
+        "missing_seeds": missing_seeds,
+        "complete": not missing_seeds,
+    }
 
 
 # Demo gallery: original scene assets ship with the frontend's Vite public directory.

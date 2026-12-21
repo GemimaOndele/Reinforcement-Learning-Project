@@ -234,41 +234,93 @@ def analyze_live(file: UploadFile = File(...), steps: int = Form(10), threshold:
 @app.get("/api/science")
 def science():
     root = Path(os.getenv("SCENEFOCUS_RESULTS", str(ROOT / "results")))
-    runs = []
-    # GitHub Actions downloads each seed into its artifact-named directory.
     paths = set(root.glob("r4/seed_*/r4_summary.json"))
     paths.update(root.glob("v2-r4-test-seed-*/r4_summary.json"))
     paths.update(root.glob("r4-artifacts/v2-r4-test-seed-*/r4_summary.json"))
-    seen = set()
+
+    expected_seeds = [42, 43, 44]
+    reports = {}
+    reference_provenance = None
+    provenance_errors = []
+    duplicate_conflict = False
+
     for path in sorted(paths):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             meta = data["meta"]
             seed = meta.get("policy_seed")
-            if seed not in (42, 43, 44) or meta.get("split") != "test" or seed in seen:
+            if seed not in expected_seeds or meta.get("split") != "test":
                 continue
+
+            provenance = (
+                meta.get("classifier_sha256"),
+                meta.get("manifest_sha256"),
+                meta.get("split"),
+                meta.get("images"),
+            )
+            if not provenance[0] or not provenance[1] or not isinstance(provenance[3], int):
+                provenance_errors.append(f"missing provenance fields in {path}")
+                continue
+            if reference_provenance is None:
+                reference_provenance = provenance
+            elif provenance != reference_provenance:
+                provenance_errors.append(f"inconsistent model/dataset provenance in {path}")
+                continue
+
+            if seed in reports:
+                if reports[seed] != data:
+                    duplicate_conflict = True
+                continue
+
             rows = []
             for condition, metrics in data["conditions"].items():
                 for method, val in metrics["methods"].items():
-                    rows.append({"condition": condition, "method": method,
-                                 "accuracy": val["accuracy"], "macro_f1": val["macro_f1"],
-                                 "latency_ms": val["mean_latency_ms"]})
-            runs.append({"seed": f"seed_{seed}", "rows": rows})
-            seen.add(seed)
+                    rows.append({
+                        "condition": condition,
+                        "method": method,
+                        "accuracy": val["accuracy"],
+                        "macro_f1": val["macro_f1"],
+                        "latency_ms": val["mean_latency_ms"],
+                    })
+            reports[seed] = data
         except (OSError, ValueError, KeyError, TypeError):
             continue
-    expected_seeds = [42, 43, 44]
-    available_seeds = sorted(seen)
-    missing_seeds = [seed for seed in expected_seeds if seed not in seen]
+
+    provenance_consistent = not provenance_errors and not duplicate_conflict
+    if provenance_consistent:
+        runs = []
+        for seed in sorted(reports):
+            data = reports[seed]
+            rows = []
+            for condition, metrics in data["conditions"].items():
+                for method, val in metrics["methods"].items():
+                    rows.append({
+                        "condition": condition,
+                        "method": method,
+                        "accuracy": val["accuracy"],
+                        "macro_f1": val["macro_f1"],
+                        "latency_ms": val["mean_latency_ms"],
+                    })
+            runs.append({"seed": f"seed_{seed}", "rows": rows})
+        available_seeds = sorted(reports)
+    else:
+        # Fail closed: never average reports from different CNNs/manifests or
+        # ambiguous duplicate seed artifacts.
+        runs = []
+        available_seeds = []
+
+    missing_seeds = [seed for seed in expected_seeds if seed not in available_seeds]
     return {
         "runs": runs,
         "source": "offline R4 artifacts",
         "expected_seeds": expected_seeds,
         "available_seeds": available_seeds,
         "missing_seeds": missing_seeds,
-        "complete": not missing_seeds,
+        "complete": provenance_consistent and not missing_seeds,
+        "provenance_consistent": provenance_consistent,
+        "provenance_errors": provenance_errors,
+        "duplicate_seed_conflict": duplicate_conflict,
     }
-
 
 # Demo gallery: original scene assets ship with the frontend's Vite public directory.
 # Optional official Intel test files are exposed only if INTEL_ROOT is explicitly supplied;

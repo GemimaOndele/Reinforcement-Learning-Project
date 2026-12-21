@@ -1,0 +1,75 @@
+name: SceneFocus enriched final submission
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths: ['.github/workflows/final-enriched-delivery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scenefocus-enriched-final-delivery
+  cancel-in-progress: false
+jobs:
+  enrich:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50680072652
+          name: SceneFocus-AI-final-submission
+          path: base
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50728203445
+          name: complementary-validation-summary
+          path: r1r3
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50728266384
+          name: SceneFocus-R2-results
+          path: r2
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50728747945
+          name: eda-gallery-provenance
+          path: gallery-input
+      - name: Record immutable upstream run and artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          repo="GemimaOndele/Reinforcement-Learning-Project"
+          runs={}
+          for run,expected in [(50680072652,1),(50728203445,19),(50728266384,5),(50728747945,1)]:
+              v=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs/{run}"],text=True))
+              assert v["conclusion"]=="success"
+              artifacts=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100"],text=True))["artifacts"]
+              assert len(artifacts)==expected and all(not a["expired"] for a in artifacts)
+              runs[str(run)]={"head_sha":v["head_sha"],"conclusion":v["conclusion"],"artifacts":[{k:a[k] for k in ("id","name","size_in_bytes","digest","expires_at")} | {"url":f"https://github.com/{repo}/actions/runs/{run}/artifacts/{a['id']}"} for a in artifacts]}
+          Path("complementary_artifacts.json").write_text(json.dumps(runs,indent=2))
+          PY
+      - run: python -m pip install pypdf reportlab
+      - name: Append annex and verify all files in enriched ZIP
+        run: python webapp/release/enrich_delivery.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SceneFocus-AI-complete-submission
+          path: |
+            SceneFocus_AI_Submission_Complete.zip
+            complete/Rapport.pdf
+            complete/complementary/Annexe_F.pdf
+            complete/complementary/PROVENANCE.json
+          retention-days: 30
+          if-no-files-found: error

@@ -1,15 +1,8 @@
 name: SceneFocus exploration v2
+# Historical training/reproduction workflow: manual only.
+# Routine changes are validated by the V2 integration and frozen-manifest audit workflows.
+# Keep strict source-identity gates below; do not silently reuse incompatible models.
 on:
-  push:
-    branches: [integration-v2-exploration]
-    paths:
-      - '.github/workflows/exploration-v2.yml'
-      - 'src/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'requirements.txt'
-      - 'pyproject.toml'
-      - 'setup.cfg'
   workflow_dispatch:
 permissions:
   contents: read

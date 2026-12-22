@@ -116,3 +116,26 @@ def test_manifest_rejects_conflicting_labels_inside_official_test(tmp_path):
 
     with pytest.raises(ValueError, match="Official test contains identical image content"):
         build_manifest(tmp_path, seed=42)
+
+
+def test_audit_matches_manifest_and_preserves_selection(tmp_path):
+    import json
+    from src.data.prepare_dataset import CLASSES
+    for name in CLASSES:
+        for i in range(8):
+            make_image(tmp_path / "seg_train" / name / f"{i}.jpg")
+        make_image(tmp_path / "seg_test" / name / "official.jpg")
+    official = tmp_path / "seg_test" / "forest" / "official.jpg"
+    copy = tmp_path / "seg_train" / "street" / "copy.jpg"
+    copy.write_bytes(official.read_bytes())
+    audit_path = tmp_path / "audit.json"
+    rows = build_manifest(tmp_path, seed=42, audit_output=audit_path)
+    assert rows == build_manifest(tmp_path, seed=42)
+    audit = json.loads(audit_path.read_text())
+    for split in ("train", "validation", "test"):
+        assert audit["counts"]["manifest_" + split] == sum(r["split"] == split for r in rows)
+    digest = hashlib.sha256(official.read_bytes()).hexdigest()
+    group = next(g for g in audit["duplicate_groups"] if g["sha256"] == digest)
+    assert group["rule_applied"] == "preserve_official_test_exclude_all_train_copies"
+    assert {r["label"] for r in group["occurrences"]} == {"forest", "street"}
+    assert all(r["split"] == "test" for r in rows if r["sha256"] == digest)

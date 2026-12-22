@@ -3,7 +3,7 @@ import './Dashboard.css';
 
 type Prediction={label:string;confidence:number;probabilities:Record<string,number>};
 type DashboardRecord={result:{baseline:Prediction;focused:Prediction|null;baseline_ms:number;focused_ms?:number;steps:number;stop_reason?:string|null;final_window?:number[];trajectory:{step:number;action:string;window_xyxy:number[];score:number|null}[]};width:number;height:number;reasons:string[];persisted?:boolean};
-type ScienceRow={condition:string;method:string;accuracy:number;macro_f1:number;latency_ms:number};
+type ScienceRow={condition:string;method:string;accuracy:number;macro_f1:number;latency_ms:number;mcnemar_p?:number|null};
 type ScienceRun={seed:string;rows:ScienceRow[]};
 type DashboardProps={history:DashboardRecord[];mode:string;storage:string;onNavigate?:(page:string)=>void;compact?:boolean};
 type Card={label:string;value:string|number;detail:string;tone?:'caution'|'focus'};
@@ -59,14 +59,27 @@ function compareScience(runs:ScienceRun[],condition:string){
  });
 }
 
-function pairedScienceGain(runs:ScienceRun[],condition:string){
- const deltaValues:number[]=[];
+function pairedScienceGap(runs:ScienceRun[],condition:string){
+ const deltaValues:number[]=[],pValues:number[]=[],rlSignatures=new Set<string>();
  for(const run of runs){
   const cnn=run.rows.find(r=>r.condition===condition&&r.method==='full_image');
   const rl=run.rows.find(r=>r.condition===condition&&r.method==='reinforce');
   if(cnn&&rl&&isFiniteNumber(cnn.accuracy)&&isFiniteNumber(rl.accuracy))deltaValues.push(rl.accuracy-cnn.accuracy);
+  if(rl&&isFiniteNumber(rl.mcnemar_p))pValues.push(rl.mcnemar_p);
  }
- return {gain:mean(deltaValues),n:deltaValues.length};
+ // Same accuracy and F1 for every policy seed on every condition means the
+ // policies behave identically: a zero spread is then not evidence of stability.
+ for(const run of runs)rlSignatures.add(JSON.stringify(run.rows.filter(r=>r.method==='reinforce').map(r=>[r.condition,r.accuracy,r.macro_f1]).sort()));
+ const maxP=pValues.length?Math.max(...pValues):null;
+ return {gap:mean(deltaValues),n:deltaValues.length,maxP,pComplete:pValues.length===deltaValues.length&&pValues.length>0,identicalPolicies:runs.length>1&&rlSignatures.size===1};
+}
+
+function gapDetail(g:ReturnType<typeof pairedScienceGap>){
+ const parts=[`RL − CNN sur ${g.n} seed(s) appariée(s)`];
+ if(g.pComplete&&g.maxP!==null)parts.push(g.maxP<0.05?`McNemar p < 0,05 pour chaque seed`:`non significatif (McNemar p max = ${g.maxP.toFixed(3).replace('.',',')})`);
+ else parts.push('significativité non disponible : voir le rapport R4');
+ if(g.identicalPolicies)parts.push('politiques identiques sur les seeds : dispersion non mesurable');
+ return parts.join(' · ');
 }
 
 function csvLink(rows:(string|number|boolean|null|undefined)[][]){
@@ -96,7 +109,7 @@ export default function Dashboard({history,mode,storage,onNavigate,compact=false
  const actions=Object.entries(actionNames).map(([action,label])=>({label,count:s.paired.reduce((n,a)=>n+a.result.trajectory.filter(f=>f.action.toLowerCase()===action&&f.step>0).length,0)}));
  const maxActions=Math.max(1,...actions.map(a=>a.count));
  const conditions=[...new Set(runs.flatMap(r=>r.rows.map(x=>x.condition)))];
- const scienceRows=compareScience(runs,condition),scienceCNN=scienceRows.find(r=>r.method==='full_image'),scienceRL=scienceRows.find(r=>r.method==='reinforce'),scienceGain=pairedScienceGain(runs,condition);
+ const scienceRows=compareScience(runs,condition),scienceCNN=scienceRows.find(r=>r.method==='full_image'),scienceRL=scienceRows.find(r=>r.method==='reinforce'),scienceGap=pairedScienceGap(runs,condition);
  const recent=history.slice(0,8).reverse();
  const sessionExport=csvLink([['analysis_index','cnn_label','rl_label','cnn_confidence','rl_confidence','cnn_ms','rl_ms','rl_actions','review_flag','roi_fraction'],...[...history].reverse().map((a,i)=>[i+1,a.result.baseline.label,a.result.focused?.label,a.result.baseline.confidence,a.result.focused?.confidence,a.result.baseline_ms,a.result.focused_ms,a.result.steps,a.reasons.length>0,regionFraction(a)])]);
  const scienceExport=csvLink([['seed','condition','method','accuracy','macro_f1','mean_latency_ms'],...runs.flatMap(run=>run.rows.map(row=>[run.seed,row.condition,row.method,row.accuracy,row.macro_f1,row.latency_ms]))]);
@@ -129,8 +142,8 @@ export default function Dashboard({history,mode,storage,onNavigate,compact=false
     <Metric label="Exactitude CNN" value={pct(scienceCNN?.accuracy??null,2)} detail={`Moyenne sur ${scienceCNN?.n??0} seed(s)`}/>
     <Metric label="Exactitude REINFORCE" value={pct(scienceRL?.accuracy??null,2)} detail={`Moyenne sur ${scienceRL?.n??0} seed(s)`} tone="focus"/>
     <Metric label="Macro F1 REINFORCE" value={pct(scienceRL?.f1??null,2)} detail={`Moyenne sur ${scienceRL?.n??0} seed(s)`}/>
-    <Metric label="Gain d’exactitude RL" value={delta(scienceGain.gain)} detail={`RL − CNN sur ${scienceGain.n} seed(s) appariée(s)`}/>
-   </div><div className="dash-two"><section className="dash-panel"><h3>Exactitude par méthode</h3>{scienceRows.map(row=><Bar key={row.method} label={methodNames[row.method]??row.method} value={row.accuracy??0} max={1} display={pct(row.accuracy,2)} tone={row.method==='reinforce'?'green':row.method==='oracle_grid'?'neutral':'cyan'}/>)}</section><section className="dash-panel"><h3>Latence hors ligne</h3>{scienceRows.map(row=><Bar key={row.method} label={methodNames[row.method]??row.method} value={row.latency??0} max={Math.max(1,...scienceRows.map(r=>r.latency??0))} display={fmt(row.latency,1,' ms')} tone={row.method==='reinforce'?'green':row.method==='oracle_grid'?'neutral':'cyan'}/>)}</section></div><p className="dash-science-foot">Moyennes non pondérées par seed sur la condition sélectionnée ; latences expérimentales non comparables directement à celles du service web. L’oracle exploite les labels et n’est pas déployable.</p></>}
+    <Metric label="Écart RL − CNN" value={delta(scienceGap.gap)} detail={gapDetail(scienceGap)}/>
+   </div><div className="dash-two"><section className="dash-panel"><h3>Exactitude par méthode</h3>{scienceRows.map(row=><Bar key={row.method} label={methodNames[row.method]??row.method} value={row.accuracy??0} max={1} display={pct(row.accuracy,2)} tone={row.method==='reinforce'?'green':row.method==='oracle_grid'?'neutral':'cyan'}/>)}</section><section className="dash-panel"><h3>Latence hors ligne</h3>{scienceRows.map(row=><Bar key={row.method} label={methodNames[row.method]??row.method} value={row.latency??0} max={Math.max(1,...scienceRows.map(r=>r.latency??0))} display={fmt(row.latency,1,' ms')} tone={row.method==='reinforce'?'green':row.method==='oracle_grid'?'neutral':'cyan'}/>)}</section></div><p className="dash-science-foot">Moyennes non pondérées par seed sur la condition sélectionnée ; latences expérimentales non comparables directement à celles du service web. L’oracle exploite les labels et n’est pas déployable. Un écart RL − CNN n’est pas un gain tant que le test de McNemar apparié n’est pas significatif. Des métriques identiques entre seeds signalent des politiques équivalentes, pas une stabilité mesurée.</p></>}
   </section>
  </div>;
 }

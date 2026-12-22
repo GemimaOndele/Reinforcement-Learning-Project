@@ -18,6 +18,29 @@ conditions=list(summaries[42]["conditions"])
 def ms(v): return statistics.mean(v),statistics.stdev(v) if len(v)>1 else 0
 def pct(v):
  m,s=ms(v); return f"{m*100:.2f} ± {s*100:.2f} %"
+SEEDS=(42,43,44)
+def first_action(s):
+ h=selections[s]["full_validation"].get("first_action_histogram",{}); t=sum(h.values())
+ if not t: return None,0.0
+ k=max(h,key=h.get); return k,h[k]/t
+# Diagnostics derived from the artifacts (not hard-coded): a single initial
+# action on every validation image, identical across seeds, means the learned
+# policy does not depend on the image.
+CONSTANT_POLICY=all(first_action(s)[1]>=0.999 for s in SEEDS) and len({first_action(s)[0] for s in SEEDS})==1
+def _rl_signature(s):
+ return [(c,summaries[s]["conditions"][c]["methods"]["reinforce"]["accuracy"],summaries[s]["conditions"][c]["methods"]["reinforce"]["macro_f1"]) for c in conditions]
+IDENTICAL_POLICIES=all(_rl_signature(s)==_rl_signature(SEEDS[0]) for s in SEEDS)
+def paired(s,c,method="reinforce"):
+ return summaries[s]["conditions"][c].get("paired_vs_full_image",{}).get(method,{})
+def max_p(c,method="reinforce"):
+ ps=[paired(s,c,method).get("mcnemar_p") for s in SEEDS]
+ return None if any(p is None for p in ps) else max(ps)
+def fmt_p(p):
+ if p is None: return "n.d."
+ return f"{p:.3f}".replace(".",",") if p>=0.001 else f"{p:.1e}".replace(".",",")
+def significant_gain(c):
+ d=ms([summaries[s]["conditions"][c]["methods"]["reinforce"]["accuracy"]-summaries[s]["conditions"][c]["methods"]["full_image"]["accuracy"] for s in SEEDS])[0]
+ p=max_p(c); return d>0 and p is not None and p<0.05
 styles=getSampleStyleSheet()
 styles.add(ParagraphStyle(name="SFTitle",parent=styles["Title"],fontSize=25,leading=30,textColor=colors.HexColor("#15324b"),alignment=1,spaceAfter=12))
 styles.add(ParagraphStyle(name="SFSub",parent=styles["Heading2"],fontSize=14,textColor=colors.HexColor("#087f78"),alignment=1,spaceAfter=16))
@@ -61,30 +84,44 @@ for s in (42,43,44):
   dominant=max(hist,key=hist.get)
   para(f"Seed {s} : première action dominante {escape(dominant)}, {100*hist[dominant]/total:.1f} % ; {sum(n>0 for n in hist.values())} action(s) initiale(s) distincte(s).", "SFSmall")
 para("Plusieurs coordonnées de ROI finales peuvent résulter des dimensions des images et non de décisions différentes. Une action initiale dominante doit être interprétée comme une limite, même lorsque le seuil de diversité est franchi.", "SFSmall")
+if CONSTANT_POLICY:
+ act=first_action(SEEDS[0])[0]; steps=ms([selections[s]["full_validation"]["mean_steps"] for s in SEEDS])[0]
+ para(f"<b>Constat : stratégie constante.</b> Les trois seeds choisissent la même première action, {escape(str(act).upper())}, sur 100 % des images de validation, puis s'arrêtent ({steps:.1f} pas en moyenne). La politique apprise ne dépend donc pas de l'image : le comportement évalué équivaut à une règle fixe qui compare l'image entière à la fenêtre {escape(str(act).upper())} et garde la plus confiante. Le seuil de diversité (5 % d'actions directionnelles, trois ROI finales) est satisfait par cette action constante et ne détecte pas ce cas. Aucune exploration adaptative n'est démontrée.")
 story.append(PageBreak())
 head("3. Résultats sur le test officiel — 3 000 images")
-para("Moyenne ± écart-type d'échantillon entre les trois seeds de politique (n = 3). Ce n'est pas un intervalle de confiance entre seeds. Le CNN et les images sont identiques pour les trois comparaisons.")
-rows=[["Condition","CNN entier","Recadrage centre","Recadrage aléatoire","REINFORCE","Δ RL–CNN (points)"]]
+para("Moyenne ± écart-type d'échantillon entre les trois seeds de politique (n = 3). Ce n'est pas un intervalle de confiance entre seeds. Le CNN et les images sont identiques pour les trois comparaisons. La colonne McNemar donne la p-valeur exacte appariée RL contre CNN (la plus grande des trois seeds).")
+if IDENTICAL_POLICIES:
+ para("<b>Écart-type nul :</b> les trois politiques obtiennent des métriques identiques dans toutes les conditions. L'écart-type de 0,00 traduit des politiques équivalentes, pas une stabilité mesurée : la dispersion entre seeds n'est pas mesurable avec ces trois entraînements.")
+rows=[["Condition","CNN entier","Recadrage centre","Recadrage aléatoire","REINFORCE","Δ RL–CNN (points)","McNemar p"]]
 for c in conditions:
  f=[summaries[s]["conditions"][c]["methods"]["full_image"]["accuracy"] for s in (42,43,44)]
  r=[summaries[s]["conditions"][c]["methods"]["reinforce"]["accuracy"] for s in (42,43,44)]
  center=[summaries[s]["conditions"][c]["methods"]["center_crop"]["accuracy"] for s in (42,43,44)]
  random=[summaries[s]["conditions"][c]["methods"]["random_crop"]["accuracy"] for s in (42,43,44)]
- rows.append([escape(c),pct(f),pct(center),pct(random),pct(r),f"{100*ms([b-x for x,b in zip(f,r)])[0]:+.2f} ± {100*ms([b-x for x,b in zip(f,r)])[1]:.2f}"])
-table(rows,[76,78,78,78,78,77])
+ rows.append([escape(c),pct(f),pct(center),pct(random),pct(r),f"{100*ms([b-x for x,b in zip(f,r)])[0]:+.2f} ± {100*ms([b-x for x,b in zip(f,r)])[1]:.2f}",fmt_p(max_p(c))])
+table(rows,[70,68,68,68,68,75,58])
 max_grid=[summaries[s]["conditions"]["clean"]["methods"]["max_confidence_grid"]["accuracy"] for s in (42,43,44)]
 oracle=[summaries[s]["conditions"]["clean"]["methods"]["oracle_grid"]["accuracy"] for s in (42,43,44)]
 para(f"Deux comparateurs évalués uniquement sur images propres : grille à confiance maximale {pct(max_grid)} ; oracle de grille {pct(oracle)}. L’oracle connaît le label réel : c’est une borne expérimentale, non un modèle déployable.", "SFSmall")
 cf=[summaries[s]["conditions"]["clean"]["methods"]["full_image"] for s in (42,43,44)]
 cr=[summaries[s]["conditions"]["clean"]["methods"]["reinforce"] for s in (42,43,44)]
 para(f"Images propres : accuracy CNN {pct([x['accuracy'] for x in cf])} ; REINFORCE {pct([x['accuracy'] for x in cr])}. F1 macro CNN {pct([x['macro_f1'] for x in cf])} ; REINFORCE {pct([x['macro_f1'] for x in cr])}.")
+pc=[paired(s,"clean") for s in SEEDS]; clean_p=max_p("clean")
+net=[x.get("only_b_correct",0)-x.get("only_a_correct",0) for x in pc]
+calls=ms([x.get("mean_classifier_calls",0) for x in cr])[0]
+net_txt=f"{min(net):+d}" if min(net)==max(net) else f"{min(net):+d} à {max(net):+d}"
+ci=pc[0].get("accuracy_delta",{}).get("ci95")
+ci_txt=f", IC 95 % bootstrap [{100*ci[0]:+.2f} ; {100*ci[1]:+.2f}] points" if ci else ""
+verdict="non significatif" if clean_p is None or clean_p>=0.05 else "significatif"
+para(f"Écart RL − CNN sur images propres : {100*ms([b['accuracy']-x['accuracy'] for x,b in zip(cf,cr)])[0]:+.2f} point, soit {net_txt} image(s) nette(s) sur {summaries[42]['conditions']['clean']['images']}{ci_txt} ; McNemar exact p = {fmt_p(clean_p)} : <b>{verdict}</b>. REINFORCE utilise {calls:.0f} appels CNN par image contre 1 pour le CNN seul.")
 para(f"Latence CPU moyenne sur images propres : CNN {ms([x['mean_latency_ms'] for x in cf])[0]:.1f} ms ; REINFORCE {ms([x['mean_latency_ms'] for x in cr])[0]:.1f} ms. La latence dépend du matériel et du nombre d'appels CNN.")
 story.append(PageBreak())
 head("4. Robustesse")
 figure("03_robustesse.png","Comparaison sur les perturbations — seed 42, illustration ; le tableau multi-seeds fait foi.")
 figure("04_delta_reinforce_vs_cnn.png","Écart d'accuracy REINFORCE moins CNN selon la perturbation — seed 42.")
 positive=sum(1 for c in conditions if ms([summaries[s]["conditions"][c]["methods"]["reinforce"]["accuracy"]-summaries[s]["conditions"][c]["methods"]["full_image"]["accuracy"] for s in (42,43,44)])[0]>0)
-para(f"REINFORCE dépasse le CNN seul dans {positive} condition(s) sur {len(conditions)}. Les effets sont spécifiques aux perturbations et ne constituent pas un gain universel.")
+sig=[c for c in conditions if significant_gain(c)]
+para(f"REINFORCE dépasse numériquement le CNN seul dans {positive} condition(s) sur {len(conditions)}, dont {len(sig)} avec un écart significatif pour chaque seed (McNemar p &lt; 0,05{' : '+escape(', '.join(sig)) if sig else ''}). Les effets sont spécifiques aux perturbations et ne constituent pas un gain universel. La conservation de l'image entière lorsqu'aucune région n'est plus confiante limite les pertes face aux recadrages fixes ; c'est une propriété de l'environnement V2, pas une preuve d'apprentissage.")
 story.append(PageBreak())
 head("5. Résultats par classe")
 crs=[["Classe","CNN F1","REINFORCE F1"]]
@@ -93,7 +130,12 @@ for name in ("buildings","forest","glacier","mountain","sea","street"):
  r=[summaries[s]["conditions"]["clean"]["methods"]["reinforce"]["per_class"][name]["f1"] for s in (42,43,44)]
  crs.append([name,pct(f),pct(r)])
 table(crs,[145,145,145])
-head("6. Limites et reproductibilité")
+head("6. Conclusion, limites et reproductibilité")
+clean_gain=significant_gain("clean")
+concl=("REINFORCE V2 améliore significativement le CNN sur images propres." if clean_gain else
+ "<b>Conclusion :</b> REINFORCE V2 n'améliore pas significativement le CNN sur images propres, pour un coût de calcul plus élevé. C'est un résultat négatif valide, cohérent avec la V1 (run 48547512163 : STOP immédiat sur toutes les images, 90,97 % contre 93,03 % pour le CNN).")
+if CONSTANT_POLICY: concl+=" Les trois seeds convergent vers la même action constante : aucune sélection de région dépendante de l'image n'a été apprise."
+para(concl)
 para("Le test officiel a déjà été observé lors de l'expérience V1 ; l'évaluation V2 reste donc exploratoire, même si aucune sélection V2 ne s'appuie sur ces résultats. Le dataset couvre six classes de scènes naturelles et ne valide pas une détection de défauts industriels ni un usage autonome en production. La latence CPU est indicative. Trois seeds donnent une première estimation de dispersion, pas une preuve de robustesse générale.")
 para("Pour reproduire : télécharger Intel Image Classification version 2, réutiliser le manifeste et les checkpoints identifiés par SHA-256, puis exécuter les scripts du dépôt. Les configurations, historiques, matrices et enregistrements par image sont fournis dans les artefacts scientifiques.")
 para("Références : Williams (1992), Simple statistical gradient-following algorithms for connectionist reinforcement learning ; He et al. (2016), Deep Residual Learning for Image Recognition ; Gymnasium ; PyTorch/torchvision ; Intel Image Classification (Kaggle).")

@@ -274,13 +274,18 @@ def science():
 
             rows = []
             for condition, metrics in data["conditions"].items():
+                paired = metrics.get("paired_vs_full_image") or {}
                 for method, val in metrics["methods"].items():
+                    test = paired.get(method) or {}
                     rows.append({
                         "condition": condition,
                         "method": method,
                         "accuracy": val["accuracy"],
                         "macro_f1": val["macro_f1"],
                         "latency_ms": val["mean_latency_ms"],
+                        # Exact paired McNemar test against the full-image CNN
+                        # (None for the CNN itself or older artifacts).
+                        "mcnemar_p": test.get("mcnemar_p"),
                     })
             reports[seed] = data
         except (OSError, ValueError, KeyError, TypeError):
@@ -293,13 +298,18 @@ def science():
             data = reports[seed]
             rows = []
             for condition, metrics in data["conditions"].items():
+                paired = metrics.get("paired_vs_full_image") or {}
                 for method, val in metrics["methods"].items():
+                    test = paired.get(method) or {}
                     rows.append({
                         "condition": condition,
                         "method": method,
                         "accuracy": val["accuracy"],
                         "macro_f1": val["macro_f1"],
                         "latency_ms": val["mean_latency_ms"],
+                        # Exact paired McNemar test against the full-image CNN
+                        # (None for the CNN itself or older artifacts).
+                        "mcnemar_p": test.get("mcnemar_p"),
                     })
             runs.append({"seed": f"seed_{seed}", "rows": rows})
         available_seeds = sorted(reports)

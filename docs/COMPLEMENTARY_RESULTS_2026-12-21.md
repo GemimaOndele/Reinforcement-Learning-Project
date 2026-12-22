@@ -15,7 +15,7 @@ Le modèle V2 déployé reste gelé au commit `63e2c40bbeaa1d8096b98c0cf6dc6c8af
 | Historique fenêtre 75 % | 92,8632 | 0,0000 | 92,7552 | 1,000 |
 | Historique fenêtre 100 % | 93,2618 | 0,0000 | 93,1478 | 1,000 |
 
-Écart-type population sur trois seeds, pas un intervalle de confiance. Fenêtres comparées dans le protocole historique, car V2 impose un départ plein cadre. Le faible gain LR (0,087 point par rapport à baseline) ne suffit pas à démontrer une supériorité statistique ; aucun remplacement du modèle ni choix sur le test. Les deux configurations historiques s'arrêtent en un pas moyen ; la comparaison n'établit pas à elle seule une exploration utile.
+Écart-type de population sur trois seeds (historique de ce balayage ; les synthèses R4 V2 utilisent l'écart-type d'échantillon, n = 3), pas un intervalle de confiance. Toutes les configurations V2 font exactement 2 pas en moyenne : comme pour les trois politiques du run 50548364859 (première action DOWN sur 100 % des images, puis STOP), ce balayage ne montre pas de politique dépendante de l'image, et les écarts de macro-F1 de quelques centièmes de point ne sont pas interprétables comme des gains. Fenêtres comparées dans le protocole historique, car V2 impose un départ plein cadre. Le faible gain LR (0,087 point par rapport à baseline) ne suffit pas à démontrer une supériorité statistique ; aucun remplacement du modèle ni choix sur le test. Les deux configurations historiques s'arrêtent en un pas moyen ; la comparaison n'établit pas à elle seule une exploration utile.
 
 ## R2 — reproduction indépendante CPU
 

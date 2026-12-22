@@ -9,10 +9,10 @@ Télécharger Intel Image Classification depuis Kaggle et décompresser l'archiv
 ```bash
 python -m pip install -r requirements.txt
 python -m src.data.eda --data-root /chemin/vers/intel-image-classification
-python -m src.data.prepare_dataset --data-root /chemin/vers/intel-image-classification --seed 42
+python -m src.data.prepare_dataset --data-root /chemin/vers/intel-image-classification --seed 42 --output outputs/data_manifest.csv --audit-output outputs/duplicate_label_audit.json
 ```
 
-Le manifeste `outputs/data_manifest.csv` référence les images sans les copier et inclut le SHA-256 de chaque fichier. Les copies binaires identiques sont dédupliquées dans `seg_train`; toute copie présente dans `seg_test` est exclue du train/validation, tandis que les fichiers du test officiel sont conservés. Les contenus identiques portant des labels différents font échouer la préparation. Le reste de `seg_train` est séparé de manière stratifiée (80 % train, 20 % validation).
+Le manifeste `outputs/data_manifest.csv` référence les images sans les copier et inclut le SHA-256 de chaque fichier. Les copies binaires identiques sont dédupliquées dans `seg_train`; toute copie présente dans `seg_test` est exclue du train/validation, tandis que les fichiers du test officiel sont conservés. Les conflits de labels limités au train sont mis en quarantaine ; toutes les copies train des contenus présents dans le test officiel sont exclues. Seule une ambiguïté de labels au sein du test officiel provoque un arrêt. Le rapport JSON d’audit est régénéré à partir du même scan que le manifeste et consigne les groupes de doublons, chemins, labels, splits et règles appliquées. Le reste de `seg_train` est séparé de manière stratifiée (80 % train, 20 % validation).
 
 ## Entraînement et évaluation
 

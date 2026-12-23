@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import random
 import subprocess
 import sys
@@ -123,6 +124,8 @@ def main():
     parser.add_argument("--validation-limit", type=int, default=300,
                         help="Fixed stratified candidate selection subset; 0 means all validation.")
     parser.add_argument("--max-steps", type=int, default=10)
+    parser.add_argument("--initial-window-ratio", type=float, default=0.75,
+                        help="Initial crop ratio shared by train and validation (0, 1].")
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--gamma", type=float, default=0.99)
     parser.add_argument("--train-reward-mode", choices=("label", "confidence"), default="label",
@@ -135,6 +138,8 @@ def main():
         parser.error("Invalid experiment budget")
     if args.learning_rate <= 0 or not 0.0 <= args.gamma <= 1.0:
         parser.error("learning-rate must be > 0 and gamma must be in [0, 1]")
+    if not math.isfinite(args.initial_window_ratio) or not 0.0 < args.initial_window_ratio <= 1.0:
+        parser.error("initial-window-ratio must be finite and in (0, 1]")
     if args.device == "auto":
         args.device = "cuda" if torch.cuda.is_available() else "cpu"
     if args.device.startswith("cuda") and not torch.cuda.is_available():
@@ -151,7 +156,8 @@ def main():
     common = dict(data_root=str(args.data_root.resolve()),
                   manifest_path=str(args.manifest.resolve()),
                   checkpoint_path=str(args.classifier.resolve()),
-                  max_steps=args.max_steps)
+                  max_steps=args.max_steps,
+                  initial_window_ratio=args.initial_window_ratio)
     train = create_env_from_manifest(**common, split="train", classifier=classifier,
                                       reward_mode=args.train_reward_mode)
     validation = create_env_from_manifest(**common, split="validation", classifier=classifier)
@@ -165,7 +171,9 @@ def main():
             _, _, terminated, truncated, _ = env.step(5)
             if not terminated or truncated:
                 raise ValueError("STOP semantics mismatch")
-        if (train.reward_mode != args.train_reward_mode
+        if (train.initial_window_ratio != args.initial_window_ratio
+                or validation.initial_window_ratio != args.initial_window_ratio
+                or train.reward_mode != args.train_reward_mode
                 or validation.reward_mode != "confidence"
                 or validation.labels is not None
                 or (train.reward_mode == "label" and train.labels is None)
@@ -234,6 +242,7 @@ def main():
     report = {"seed": args.seed, "commit": commit, "device": args.device,
               "learning_rate": args.learning_rate, "gamma": args.gamma,
               "train_reward_mode": args.train_reward_mode,
+              "initial_window_ratio": args.initial_window_ratio,
               "gpu": torch.cuda.get_device_name(torch.device(args.device)) if args.device.startswith("cuda") else None,
               "torch_version": str(torch.__version__), "training_seconds": train_seconds,
               "classifier_sha256": sha256(args.classifier), "manifest_sha256": sha256(args.manifest),

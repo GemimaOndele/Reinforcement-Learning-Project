@@ -1,8 +1,10 @@
 name: SceneFocus full-stack web
 on:
   push:
-    branches: [integration-v2-exploration]
+    branches: [integration-v2-exploration, dev, main]
     paths: ['webapp/**', '.github/workflows/scenefocus-web.yml']
+  pull_request:
+    branches: [dev, main]
   workflow_dispatch:
     inputs:
       scientific_run_id:

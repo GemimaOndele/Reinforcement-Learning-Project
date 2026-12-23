@@ -1,7 +1,6 @@
 name: SceneFocus HTTPS preview receipt
+# Manual receipt only: this branch has no guaranteed public deployment target.
 on:
-  push:
-    branches: [R4-web-app]
   workflow_dispatch:
 concurrency:
   group: scenefocus-remote-preview

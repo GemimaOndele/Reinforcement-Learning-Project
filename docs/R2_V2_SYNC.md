@@ -48,7 +48,7 @@ Le CNN V2 est entraîné avec `RandomResizedCrop(224, scale=(0.25, 1.0), ratio=(
 
 R3 commence en V2 avec une fenêtre initiale pleine (`initial_window_ratio=1.0`). Depuis cette observation plein cadre, les cinq actions non terminales doivent être réellement possibles : UP/DOWN/LEFT/RIGHT sélectionnent une première fenêtre de 75 % orientée vers le bord correspondant, tandis que SHRINK sélectionne le crop central. Les translations suivantes restent relatives à la fenêtre courante. Le masque interdit STOP avant la première sélection. Les récompenses label-based restent réservées au train ; validation et test utilisent la confiance sans transmettre les labels à l'environnement. `score_candidate` mesure la diversité des premières actions et des ROI finales ; la recette V2 échoue explicitement si la politique se réduit à une ROI fixe.
 
-## Vérifications faites sur le candidat V2
+## Vérifications historiques sur le candidat V2 — 19/12/2026
 
 Au 19/12/2026, inspection des branches et fichiers GitHub :
 
@@ -56,7 +56,7 @@ Au 19/12/2026, inspection des branches et fichiers GitHub :
 - Les fichiers `src/models/classifier.py`, `src/data/prepare_dataset.py` et `scripts/train_classifier.py` du candidat V2 correspondent aux versions présentes sur `R2-data-classifier`.
 - La factory R3 lit bien `filepath/label/split`, vérifie l'ordre des classes du checkpoint et retire les labels de validation/test.
 - Le workflow V2 construit un manifeste unique avec seed 42, entraîne un CNN partagé avec seed 42, puis lance REINFORCE sur les seeds 42, 43 et 44.
-- Le candidat V2 reste une PR draft ; ce contrôle de compatibilité n'est pas une approbation scientifique ni une validation de fusion.
+- À cette date, le candidat V2 était une PR draft ; ce contrôle de compatibilité n'était pas une approbation scientifique ni une validation de fusion.
 
 Le détail des 13 collisions relevées dans l'archive fournie est consigné dans [outputs/duplicate_label_audit.json](../outputs/duplicate_label_audit.json).
 

@@ -41,3 +41,13 @@ Entrée : image PIL ou tableau NumPy RGB `uint8`/numérique fini dans [0, 255], 
 python -m pytest -q tests/test_data_pipeline.py tests/test_classifier.py
 python -m compileall -q src scripts tests
 ```
+
+## Analyse exploratoire (EDA)
+
+- [Rapport EDA détaillé](EDA_R2.md)
+- [Métadonnées EDA JSON](../outputs/eda_report.json)
+- [Répartition des classes](figures/class_distribution.svg)
+- [Distribution des hauteurs](figures/image_heights.svg)
+- [Guide Colab R2](../notebooks/R2_COLAB_GUIDE.md)
+
+Les reproductions CPU R2 et les résultats du CNN gelé V2 sont des campagnes distinctes.

@@ -186,3 +186,9 @@ env_full = create_env_from_manifest(
 ```
 
 Avec `initial_window_ratio=1.0`, la première observation correspond à l'image entière redimensionnée. L'action SHRINK permet ensuite d'explorer des sous-régions tout en conservant les six actions prévues. Ce réglage est une ablation expérimentale, pas un changement silencieux du défaut : consigner le ratio dans chaque configuration/checkpoint et comparer les variantes sur validation avant de verrouiller le test.
+
+## Fenêtre initiale configurable depuis le runner
+
+La factory `create_env_from_manifest(..., initial_window_ratio=...)` transmet explicitement le ratio à `RegionSelectionEnv`. Le runner intégré R1 expose le même paramètre avec `--initial-window-ratio` et l'enregistre dans `validation_selection.json`. Les valeurs de référence à comparer sont 0.75 (recadrage central) et 1.0 (image entière). Train et validation doivent recevoir exactement la même valeur pendant une expérience contrôlée.
+
+**Limite de l’observation :** l’agent reçoit une région RGB recadrée, sans les coordonnées explicites de la fenêtre dans l’image originale.

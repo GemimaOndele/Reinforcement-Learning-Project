@@ -506,3 +506,50 @@ def test_v2_stop_is_masked_on_first_step_even_when_enforced():
     env.reset(seed=42)
     with pytest.raises(ValueError, match="Invalid action"):
         env.step(int(Action.STOP))
+
+@pytest.mark.parametrize("ratio", [0.75, 1.0])
+def test_manifest_factory_forwards_initial_window_ratio(tmp_path, ratio):
+    import csv
+    from PIL import Image
+    from src.environment import create_env_from_manifest
+
+    names = ("buildings", "forest", "glacier", "mountain", "sea", "street")
+    rows = []
+    for index, name in enumerate(names):
+        image_path = tmp_path / f"{name}.png"
+        Image.fromarray(np.full((100, 200, 3), index, dtype=np.uint8)).save(image_path)
+        rows.append({"filepath": image_path.name, "label": name, "split": "validation"})
+    manifest = tmp_path / "manifest.csv"
+    with manifest.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["filepath", "label", "split"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    env = create_env_from_manifest(
+        tmp_path, manifest, classifier=FixedClassifier(),
+        split="validation", initial_window_ratio=ratio,
+    )
+    try:
+        _, info = env.reset(seed=42, options={"image_index": 0})
+        x0, y0, x1, y1 = info["window_xyxy"]
+        assert x1 - x0 == round(200 * ratio)
+        assert y1 - y0 == round(100 * ratio)
+    finally:
+        env.close()
+
+
+def test_lazy_image_dataset_supports_slices(tmp_path):
+    from PIL import Image
+    from src.environment import ImagePathDataset
+
+    paths = []
+    for index in range(3):
+        path = tmp_path / f"{index}.png"
+        Image.fromarray(np.full((5, 7, 3), index, dtype=np.uint8)).save(path)
+        paths.append(path)
+
+    dataset = ImagePathDataset(paths)
+    images = dataset[1:]
+    assert len(images) == 2
+    assert [int(image[0, 0, 0]) for image in images] == [1, 2]
+    assert dataset[:1][0].shape == (5, 7, 3)

@@ -1,7 +1,8 @@
 name: R1 integration smoke
 on:
   push:
-    branches: [R1-reinforce-implementation]
+    branches: [R1-reinforce-implementation, dev, ci/update-r1-integration-snapshots]
+  workflow_dispatch:
   pull_request:
     branches: [dev]
     paths:
@@ -26,9 +27,9 @@ jobs:
           python-version: '3.11'
       - name: Overlay pinned R2 and R3 source snapshots in CI only
         run: |
-          git fetch origin c76bff950d655379d2b6f134fb6811e3292e27c8 221f4c56e3881c8c8c70632b0ceda8e615edcd6d
-          git archive c76bff950d655379d2b6f134fb6811e3292e27c8 src/models/classifier.py | tar -x
-          git archive 221f4c56e3881c8c8c70632b0ceda8e615edcd6d src/environment | tar -x
+          git fetch origin b8db79f3820b9923f73b117ce4d51dca9955747a e69070eb5cba6d424e465c1d9488416c29e75696
+          git archive b8db79f3820b9923f73b117ce4d51dca9955747a src/models/classifier.py | tar -x
+          git archive e69070eb5cba6d424e465c1d9488416c29e75696 src/environment | tar -x
       - name: Install CPU dependencies
         run: |
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu

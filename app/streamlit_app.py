@@ -1,6 +1,7 @@
 """SceneFocus AI — web application (Streamlit)."""
 from __future__ import annotations
 import io
+import base64
 import json
 import os
 import sys
@@ -18,20 +19,14 @@ from src.scenefocus.inference import (CLASSES, InferenceService, decode_image,
 
 st.set_page_config(page_title="SceneFocus AI", page_icon="🔎", layout="wide")
 st.markdown("""<style>
-.stApp {background:#0b1524;color:#e3edf6}
-[data-testid="stSidebar"] {background:#132235}
-[data-testid="stMetric"] {background:#15263a;border:1px solid #26435a;border-radius:12px;padding:14px}
-h1,h2,h3 {letter-spacing:-.025em}
-.sf-head {padding:22px;border:1px solid #25465b;border-radius:14px;background:linear-gradient(110deg,#142c40,#102235)}
-.sf-head p {color:#b6c8d6;margin:0}
+.stApp {background:#f5f3ee;color:#29251f}
+[data-testid="stSidebar"] {background:#eee9df}
+[data-testid="stMetric"] {background:#fffdf8;border:1px solid #e1d9ca;border-radius:16px;padding:16px}
+h1,h2,h3 {letter-spacing:-.035em}
+.sf-head {padding:24px;border:1px solid #e1d9ca;border-radius:20px;background:linear-gradient(115deg,#fffdf8,#f0e2c7)}
+.sf-head p {color:#625747;margin:0}
+.sf-head small {color:#94600d;font-weight:700;letter-spacing:.13em}
 .block-container {padding-top:2rem;padding-bottom:2rem}
-.sf-head {padding:16px 22px}
-.sf-head h1 {font-size:clamp(1.7rem,3vw,2.4rem);margin:.35rem 0}
-[data-testid="stSidebar"] [role="radiogroup"] label {padding:6px 8px;border-radius:8px}
-[data-testid="stSidebar"] [role="radiogroup"] label:hover {background:#20384d}
-[data-testid="stMetricLabel"] {color:#b6c8d6}
-@media (max-width:640px) {.block-container{padding-top:1rem}.sf-head{padding:12px}}
-.sf-head small {color:#54d9c0;font-weight:700;letter-spacing:.13em}
 </style>""", unsafe_allow_html=True)
 
 CNN = Path(os.environ.get("SCENEFOCUS_CNN", str(ROOT / "outputs/resnet18_best.pt")))
@@ -102,10 +97,47 @@ def add_record(name, image, result, threshold, expected):
             st.warning("Sauvegarde distante indisponible : analyse conservée dans la session uniquement.")
     return reasons
 
+def trajectory_player(image, trajectory):
+    """Replay recorded windows without additional inference."""
+    from streamlit.components.v1 import html as component_html
+    preview = image.copy()
+    preview.thumbnail((960, 720))
+    buffer = io.BytesIO()
+    preview.convert("RGB").save(buffer, format="JPEG", quality=85)
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    frames = []
+    for item in trajectory:
+        x1, y1, x2, y2 = item["window_xyxy"]
+        frames.append({"box": [100*x1/image.width, 100*y1/image.height,
+                               100*(x2-x1)/image.width, 100*(y2-y1)/image.height],
+                       "action": str(item["action"])})
+    payload = json.dumps(frames, ensure_ascii=True).replace("<", "\\u003c")
+    component_html("""<style>
+    body{margin:0;font:14px system-ui;color:#30271c}
+    .panel{background:#fffdf8;border:1px solid #e1d9ca;border-radius:16px;padding:12px}
+    .stage{position:relative;width:100%;max-width:640px;margin:auto;overflow:hidden;border-radius:10px}
+    img{display:block;width:100%;height:280px;object-fit:fill}
+    #roi{position:absolute;box-sizing:border-box;border:3px solid #ffbd38;box-shadow:0 0 0 999px #17130b55;transition:all .35s ease}
+    .controls{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+    button{background:#352a20;color:white;border:0;border-radius:20px;padding:9px 18px;cursor:pointer}
+    input{flex:1;accent-color:#b77913}
+    @media(prefers-reduced-motion:reduce){#roi{transition:none}}
+    </style><div class="panel"><div class="stage"><img alt="Image analysée" src="data:image/jpeg;base64,""" + encoded + """"><div id="roi"></div></div>
+    <div class="controls"><button id="play">Lire</button><input id="seek" aria-label="Étape de trajectoire" type="range" min="0" value="0"><strong id="status" aria-live="polite"></strong></div></div>
+    <script>const frames=""" + payload + """;
+    const roi=document.getElementById('roi'),seek=document.getElementById('seek'),status=document.getElementById('status'),play=document.getElementById('play');
+    let i=0,t=null;seek.max=frames.length-1;
+    function draw(){const f=frames[i];['left','top','width','height'].forEach((k,j)=>roi.style[k]=f.box[j]+'%');seek.value=i;status.textContent=(i+1)+' / '+frames.length+' · '+f.action;}
+    function stop(){clearInterval(t);t=null;play.textContent='Lire';}
+    seek.oninput=()=>{stop();i=Number(seek.value);draw();};
+    play.onclick=()=>{if(t){stop();return;}if(i===frames.length-1)i=0;draw();play.textContent='Pause';t=setInterval(()=>{if(i>=frames.length-1){stop();return;}i++;draw();},750);};
+    draw();</script>""", height=370, scrolling=False)
+
 def show_result(image, result, reasons):
     first, second = st.columns(2)
     with first:
         st.subheader("CNN · image entière")
+        st.caption("Prédiction de référence ; aucun gain REINFORCE n’est présumé.")
         st.image(image, use_container_width=True)
         st.metric(result["baseline"]["label"], f'{result["baseline"]["confidence"]:.1%}')
         st.caption(f'Inférence CNN : {result["baseline_ms"]:.1f} ms')
@@ -117,6 +149,8 @@ def show_result(image, result, reasons):
             st.image(annotate(image, result["final_window"]), use_container_width=True)
             st.metric(result["focused"]["label"], f'{result["focused"]["confidence"]:.1%}')
             st.caption(f'{result["steps"]} actions · {result["stop_reason"]} · {result["focused_ms"]:.1f} ms')
+    if result.get("focused") and result.get("trajectory") and tuple(result["final_window"]) == tuple(result["trajectory"][0]["window_xyxy"]):
+        st.info("ROI finale identique à la fenêtre initiale. La politique peut avoir exploré puis conservé la référence.")
     if reasons:
         st.warning("Contrôle humain conseillé : " + " ; ".join(reasons))
     else:
@@ -128,6 +162,7 @@ def show_result(image, result, reasons):
     st.bar_chart(pd.DataFrame(probs).reindex(CLASSES))
     if result["trajectory"]:
         st.subheader("Trajectoire de l'agent")
+        trajectory_player(image, result["trajectory"])
         index = st.select_slider("Étape visitée", options=list(range(len(result["trajectory"]))),
                                  value=len(result["trajectory"])-1)
         item = result["trajectory"][index]
@@ -159,11 +194,45 @@ st.markdown('<div class="sf-head"><small>VISION INTELLIGENCE / SCENEFOCUS</small
 st.write("")
 if page == "Vue générale":
     h = st.session_state.history
+    df = pd.DataFrame(h)
+    total = len(h)
+    reviews = sum(bool(x.get("review")) for x in h)
+    paired = [x for x in h if x.get("focused") is not None]
+    def average(key, rows):
+        values = [float(x[key]) for x in rows if x.get(key) is not None]
+        return sum(values) / len(values) if values else None
+    def display(value, fmt):
+        return format(value, fmt) if value is not None else "—"
+    st.caption("PILOTAGE OPÉRATIONNEL · Historique privé chargé dans cette session")
     a,b,c,d = st.columns(4)
-    a.metric("Analyses de session", len(h))
-    b.metric("À vérifier", sum(x["review"] for x in h))
-    c.metric("Classes reconnues", len(CLASSES))
+    a.metric("Analyses", total)
+    b.metric("Taux de revue", display(reviews / total if total else None, ".1%"))
+    c.metric("Comparaisons RL", len(paired))
     d.metric("Moteurs disponibles", {"absent":"0/2","cnn":"1/2","full":"2/2"}[mode])
+    a,b,c,d = st.columns(4)
+    a.metric("Confiance CNN", display(average("baseline_confidence", h), ".1%"))
+    b.metric("Confiance RL", display(average("focused_confidence", paired), ".1%"))
+    c.metric("Latence CNN (ms)", display(average("baseline_ms", h), ".1f"))
+    d.metric("Latence RL (ms)", display(average("focused_ms", paired), ".1f"))
+    st.caption("Moyennes descriptives des analyses chargées. La confiance ne mesure pas l'exactitude ; les scores scientifiques sont dans le Laboratoire.")
+    if paired:
+        a,b,c = st.columns(3)
+        a.metric("Actions RL moyennes", display(average("steps", paired), ".1f"))
+        b.metric("Accord CNN / RL", display(sum(x["baseline"] == x["focused"] for x in paired)/len(paired), ".1%"))
+        delta = [float(x["focused_confidence"])-float(x["baseline_confidence"]) for x in paired if x.get("focused_confidence") is not None and x.get("baseline_confidence") is not None]
+        c.metric("Écart de confiance (pts)", display(100*sum(delta)/len(delta) if delta else None, "+.1f"))
+    if total:
+        left, right = st.columns(2)
+        with left:
+            st.subheader("Contrôle humain")
+            st.bar_chart(pd.Series({"À vérifier": reviews, "Sans alerte": total-reviews}, name="Analyses"))
+        with right:
+            st.subheader("Activité quotidienne (UTC)")
+            dates = pd.to_datetime(df["date_utc"], errors="coerce", utc=True).dropna()
+            if not dates.empty:
+                st.line_chart(dates.dt.floor("D").value_counts().sort_index().rename("Analyses"))
+    else:
+        st.info("Les KPI de performance opérationnelle seront calculés après la première analyse. Aucun résultat fictif.")
     st.subheader("État opérationnel")
     x,y,z = st.columns(3)
     x.metric("CNN", "Présent" if CNN.is_file() else "Absent")
@@ -172,7 +241,9 @@ if page == "Vue générale":
     if mode != "full":
         st.info("Les analyses IA seront activées à réception des poids entraînés. Le laboratoire de perturbations est déjà utilisable.")
     st.subheader("Flux d'inspection")
-    st.markdown("**Importer → CNN image entière → REINFORCE → Comparer → Exporter**")
+    for col, (number, label) in zip(st.columns(5), [("01","Importer"),("02","CNN"),("03","Explorer"),("04","Comparer"),("05","Exporter")]):
+        col.metric(label, number)
+    st.caption("Étapes du pipeline, et non progression d'une analyse en cours.")
     st.info("L'application trie six catégories de scènes ; elle ne détecte pas les dommages, défauts matériels ou risques physiques.")
     st.subheader("Catégories de scènes")
     names = {"buildings":"Bâtiments","forest":"Forêt","glacier":"Glacier","mountain":"Montagne","sea":"Mer","street":"Rue"}
@@ -228,15 +299,19 @@ elif page == "Robustesse":
     st.subheader("Laboratoire de perturbations")
     st.caption("Importe une image pour visualiser une transformation réelle, même sans modèle. La comparaison IA nécessite le CNN.")
     file = st.file_uploader("Image de référence", type=["jpg","jpeg","png","webp"], key="robust_file")
-    kind = st.selectbox("Perturbation", ["Flou","Bruit","Luminosité réduite","Occultation"])
-    severity = st.slider("Intensité",1,5,2)
+    from src.evaluation.perturbations import DEFAULT_SEVERITIES, apply_perturbation
+    from PIL import Image
+    names = {"Flou":"blur","Bruit":"noise","Luminosité":"brightness","Occultation":"occlusion","Distracteurs de bordure":"distractor","Compression JPEG":"jpeg"}
+    kind = st.selectbox("Perturbation", list(names))
+    severity = st.selectbox("Niveau R4 (paramètre exact)", DEFAULT_SEVERITIES[names[kind]])
+    st.caption("Protocole R4 : 6 perturbations × 2 niveaux, seed 42, index 0 pour cette image illustrative.")
     if file:
         try:
             original = read_upload(file)
-            changed = perturb(original, kind, severity)
+            changed = Image.fromarray(apply_perturbation(original, names[kind], severity, seed=42, index=0))
             a,b = st.columns(2)
             a.image(original, caption="Original", use_container_width=True)
-            b.image(changed, caption=f"{kind} · {severity}/5", use_container_width=True)
+            b.image(changed, caption=f"{kind} · paramètre {severity:g}", use_container_width=True)
             if st.button("Comparer les prédictions", disabled=mode=="absent"):
                 engine = service()
                 st.session_state.robustness = (kind,severity,engine.analyze(original),engine.analyze(changed))
@@ -244,7 +319,7 @@ elif page == "Robustesse":
             st.error(str(exc))
     if st.session_state.robustness:
         k,s,original,changed = st.session_state.robustness
-        st.caption(f"Dernière comparaison réussie : {k} · {s}/5")
+        st.caption(f"Dernière comparaison réussie : {k} · paramètre {s:g}")
         rows = []
         for method in ("baseline","focused"):
             if original[method] and changed[method]:
@@ -277,6 +352,21 @@ elif page == "Laboratoire":
         selection = cfg.parent / "validation_selection.json"
         if selection.is_file():
             st.json(json.loads(selection.read_text(encoding="utf-8")))
+    summaries = sorted(RESULTS.glob("r4/seed_*/r4_summary.json"))
+    if summaries:
+        st.subheader("Évaluation statistique et robustesse R4")
+        selected_r4 = st.selectbox("Seed de politique", summaries, format_func=lambda p: p.parent.name)
+        summary = json.loads(selected_r4.read_text(encoding="utf-8"))
+        st.caption("Résultats enregistrés hors ligne ; les empreintes identifient les modèles évalués.")
+        st.json(summary["meta"])
+        rows = []
+        for condition, metrics in summary["conditions"].items():
+            for method, val in metrics["methods"].items():
+                paired = metrics["paired_vs_full_image"].get(method, {})
+                rows.append({"condition":condition,"méthode":method,"accuracy":val["accuracy"],"macro F1":val["macro_f1"],"IC 95 %":str(val["accuracy_ci95"]),"p McNemar":paired.get("mcnemar_p"),"latence ms":val["mean_latency_ms"]})
+        st.dataframe(pd.DataFrame(rows), hide_index=True)
+        for figure in sorted((selected_r4.parent / "figures").glob("*.png")):
+            st.image(str(figure), caption=figure.stem, use_container_width=True)
     test = ROOT / "outputs/test_metrics.json"
     if test.is_file():
         st.subheader("CNN — test officiel")

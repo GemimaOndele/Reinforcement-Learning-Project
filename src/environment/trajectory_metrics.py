@@ -10,8 +10,9 @@ from typing import Any, Iterable, Mapping
 def summarize_trajectory(trajectory: list[Mapping[str, Any]], *, stop_reason: str | None = None) -> dict:
     """Calcule les coûts d'un épisode depuis info['trajectory'].
 
-    Le reset effectue une inférence initiale, puis chaque transition (y compris
-    STOP) réévalue le classificateur : classifier_calls = actions + 1.
+    Le reset évalue l'image entière comme référence puis le crop initial ;
+    chaque transition (y compris STOP) ajoute une inférence :
+    classifier_calls = actions + 2.
     """
     if not trajectory:
         raise ValueError("trajectory must contain the reset state")
@@ -30,7 +31,7 @@ def summarize_trajectory(trajectory: list[Mapping[str, Any]], *, stop_reason: st
         raise ValueError("trajectory scores must be finite")
     return {
         "steps": len(actions),
-        "classifier_calls": len(actions) + 1,
+        "classifier_calls": len(actions) + 2,
         "action_counts": dict(sorted(Counter(actions).items())),
         "stop_reason": stop_reason,
         "best_score": max(best_scores, default=None),
@@ -45,8 +46,8 @@ def summarize_episode_metrics(episodes: Iterable[Mapping[str, Any]]) -> dict:
         raise ValueError("at least one episode is required")
     steps = [int(item["steps"]) for item in items]
     calls = [int(item["classifier_calls"]) for item in items]
-    if any(step < 0 for step in steps) or any(call != step + 1 for step, call in zip(steps, calls)):
-        raise ValueError("classifier_calls must equal steps + 1")
+    if any(step < 0 for step in steps) or any(call != step + 2 for step, call in zip(steps, calls)):
+        raise ValueError("classifier_calls must equal steps + 2")
     return {
         "episodes": len(items),
         "mean_steps": statistics.fmean(steps),

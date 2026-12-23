@@ -98,13 +98,17 @@ class InferenceService:
         if self.agent is None:
             return result
         started = time.perf_counter()
+        from src.agents.reinforce import act_in_env
+        options = {}
+        if getattr(getattr(self.agent, "config", None), "mask_invalid_actions", False):
+            options = dict(initial_window_ratio=1.0, relative_reward=True, enforce_action_mask=True)
         env = self.env_factory(images=[np.asarray(image)], classifier=self.classifier,
-                               reward_mode="confidence", max_steps=max_steps)
+                               reward_mode="confidence", max_steps=max_steps, **options)
         try:
             obs, info = env.reset(seed=seed, options={"image_index": 0})
             terminated = truncated = False
             for i in range(max_steps):
-                action = self.agent.act(obs, deterministic=True)
+                action = act_in_env(self.agent, obs, env, deterministic=True)
                 obs, _, terminated, truncated, info = env.step(action)
                 if terminated or truncated:
                     break

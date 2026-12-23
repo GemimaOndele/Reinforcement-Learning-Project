@@ -1,0 +1,139 @@
+name: SceneFocus R2 ablation durable fallback
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths: ['.github/workflows/r2-ablation-fallback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scenefocus-r2-ablation-fallback
+  cancel-in-progress: false
+env:
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  PYTHONUNBUFFERED: '1'
+  MPLBACKEND: Agg
+jobs:
+  ablation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [region_aware, full_image_only]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3c6b1766bae343e2b67df1574be0e632a4b47afc
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install kagglehub scikit-learn pandas matplotlib pillow
+      - name: Download Intel v2, prepare and audit split
+        run: |
+          mkdir -p result
+          python - <<'PY'
+          import os, pathlib, kagglehub
+          root=pathlib.Path(kagglehub.dataset_download("puneet6060/intel-image-classification/versions/2")).resolve()
+          assert (root/"seg_train").is_dir() and (root/"seg_test").is_dir()
+          with open(os.environ["GITHUB_ENV"],"a") as f: f.write(f"INTEL_ROOT={root}\n")
+          PY
+      - run: |
+          python -m src.data.eda --data-root "$INTEL_ROOT" --output result/eda_report.json
+          python -m src.data.prepare_dataset --data-root "$INTEL_ROOT" --output result/data_manifest.csv --audit-output result/duplicate_label_audit.json --seed 42
+          python - <<'PY'
+          import csv, collections, json, hashlib, subprocess, pathlib, torch, torchvision
+          p=pathlib.Path("result/data_manifest.csv")
+          counts=dict(collections.Counter(r["split"] for r in csv.DictReader(p.open())))
+          assert counts.get("test")==3000 and counts.get("train",0)>0 and counts.get("validation",0)>0
+          pathlib.Path("result/provenance.json").write_text(json.dumps(dict(source_commit=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),dataset="puneet6060/intel-image-classification/versions/2",manifest_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),split_counts=counts,device="cpu",torch=torch.__version__,torchvision=torchvision.__version__,seed=42,epochs=10,batch_size=32,learning_rate=1e-4),indent=2))
+          print(counts)
+          PY
+          python -m pip freeze > result/environment_versions.txt
+      - name: Train ${{ matrix.mode }} with unchanged R2 code
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          args=()
+          if [ "$MODE" = full_image_only ]; then args+=(--full-image-only); fi
+          python scripts/train_classifier.py --data-root "$INTEL_ROOT" --manifest result/data_manifest.csv --output result/resnet18_best.pt --epochs 10 --batch-size 32 --learning-rate 0.0001 --seed 42 "${args[@]}"
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path("result")
+          m=json.loads((p/"checkpoint_metadata.json").read_text())
+          assert len(json.loads((p/"training_history.json").read_text()))==10
+          assert m["manifest_sha256"]==hashlib.sha256((p/"data_manifest.csv").read_bytes()).hexdigest()
+          assert m["checkpoint_sha256"]==hashlib.sha256((p/"resnet18_best.pt").read_bytes()).hexdigest()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r2-checkpoint-${{ matrix.mode }}
+          path: result/
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Evaluate frozen checkpoint on official test split
+        run: |
+          python scripts/evaluate_classifier.py --data-root "$INTEL_ROOT" --manifest result/data_manifest.csv --checkpoint result/resnet18_best.pt --output result/test_metrics.json
+          python - <<'PY'
+          import json,hashlib,pathlib,numpy as np,matplotlib.pyplot as plt
+          p=pathlib.Path("result"); m=json.loads((p/"test_metrics.json").read_text())
+          assert m["test_images"]==3000 and m["checkpoint_sha256"]==hashlib.sha256((p/"resnet18_best.pt").read_bytes()).hexdigest()
+          assert m["manifest_sha256"]==hashlib.sha256((p/"data_manifest.csv").read_bytes()).hexdigest()
+          cm=np.asarray(m["confusion_matrix"]); assert cm.sum()==3000
+          fig,ax=plt.subplots(figsize=(7,6)); im=ax.imshow(cm); fig.colorbar(im,ax=ax)
+          ax.set_xticks(range(6),m["class_names"],rotation=35,ha="right"); ax.set_yticks(range(6),m["class_names"])
+          ax.set(xlabel="Predicted",ylabel="Actual")
+          for i in range(6):
+              for j in range(6): ax.text(j,i,str(cm[i,j]),ha="center",va="center",color="white" if cm[i,j]>cm.max()/2 else "black")
+          fig.tight_layout(); fig.savefig(p/"confusion_matrix.png",dpi=180)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: r2-evaluated-${{ matrix.mode }}
+          path: result/
+          retention-days: 90
+          if-no-files-found: error
+  aggregate:
+    needs: ablation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r2-evaluated-*
+          path: R2
+      - name: Compare both independently frozen checkpoints and inventory files
+        run: |
+          python - <<'PY'
+          import pathlib,json,hashlib,zipfile
+          root=pathlib.Path("R2")
+          def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+          summary={}
+          for mode in ("region_aware","full_image_only"):
+              d=root/f"r2-evaluated-{mode}"
+              m=json.loads((d/"test_metrics.json").read_text()); meta=json.loads((d/"checkpoint_metadata.json").read_text())
+              assert m["test_images"]==3000 and m["checkpoint_sha256"]==meta["checkpoint_sha256"]==sha(d/"resnet18_best.pt")
+              assert m["manifest_sha256"]==sha(d/"data_manifest.csv")
+              summary[mode]={k:m[k] for k in ("accuracy","macro_f1","test_images","checkpoint_sha256","manifest_sha256")}
+              summary[mode]["validation_macro_f1"]=meta["best_validation_macro_f1"]
+          assert len({m["manifest_sha256"] for m in summary.values()})==1
+          (root/"ablation_summary.json").write_text(json.dumps(summary,indent=2))
+          inventory={p.relative_to(root).as_posix():sha(p) for p in sorted(root.rglob("*")) if p.is_file()}
+          (root/"SHA256SUMS.json").write_text(json.dumps(inventory,indent=2))
+          with zipfile.ZipFile("SceneFocus-R2-results.zip","w",zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_file(): z.write(p,p.relative_to(root))
+          with zipfile.ZipFile("SceneFocus-R2-results.zip") as z: assert z.testzip() is None
+          print(json.dumps(summary,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SceneFocus-R2-results
+          path: SceneFocus-R2-results.zip
+          retention-days: 90
+          if-no-files-found: error

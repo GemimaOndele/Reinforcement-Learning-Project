@@ -2,8 +2,14 @@ name: SceneFocus enriched final submission
 on:
   push:
     branches: [integration-v2-exploration]
-    paths: ['.github/workflows/final-enriched-delivery.yml']
+    paths: ['.github/workflows/final-enriched-delivery.yml', 'webapp/release/enrich_delivery.py']
   workflow_dispatch:
+env:
+  # Immutable, successful source release (scientific run 50877667671).
+  BASE_RUN_ID: '51061011722'
+  BASE_CODE_COMMIT: 'f8c13f59eb26f26c82a3072c8b71ea90b8c6aa4c'
+  BASE_ARTIFACT_ID: '17549552907'
+  BASE_ARTIFACT_DIGEST: 'sha256:8c6b9ca0246f2e18869a56006c6fb3130f0f67fba1b614ea3c3aa442ede0aa7c'
 permissions:
   contents: read
   actions: read
@@ -22,7 +28,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51061011722
+          run-id: ${{ env.BASE_RUN_ID }}
           name: SceneFocus-AI-final-submission
           path: base
       - uses: actions/download-artifact@v4
@@ -48,11 +54,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python - <<'PY'
-          import json,subprocess
+          import json,os,subprocess
           from pathlib import Path
           repo="GemimaOndele/Reinforcement-Learning-Project"
           runs={}
-          for run,expected in [(51061011722,1),(50728203445,19),(50728266384,5),(50728747945,1)]:
+          for run,expected in [(int(os.environ["BASE_RUN_ID"]),1),(50728203445,19),(50728266384,5),(50728747945,1)]:
               v=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs/{run}"],text=True))
               assert v["conclusion"]=="success"
               artifacts=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100"],text=True))["artifacts"]

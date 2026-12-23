@@ -143,6 +143,9 @@ def test_evaluate_and_summarize_end_to_end():
     assert summary["methods"]["full_image"]["accuracy"] == pytest.approx(8 / 9)
     assert summary["methods"]["reinforce"]["mean_steps"] == 1.0
     assert summary["methods"]["reinforce"]["stop_reasons"] == {"agent_stop": 9}
+    assert summary["methods"]["reinforce"]["changed_final_roi_fraction"] == pytest.approx(1.0)
+    assert summary["methods"]["reinforce"]["changed_final_roi_images"] == 9
+    assert summary["methods"]["reinforce"]["changed_final_roi_accuracy"] == pytest.approx(8 / 9)
     assert summary["paired_vs_full_image"]["reinforce"]["mcnemar_p"] == 1.0
     assert "NON déployable" in summary["methods"]["oracle_grid"]["note"]
 

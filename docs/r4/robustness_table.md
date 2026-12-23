@@ -1,3 +1,5 @@
+> **Référence historique V1, seed 42 (run 48547512163).** Ces résultats ne sont pas ceux de la V2. La V2 (run 50548364859 : CNN réentraîné, 3 seeds de politique, départ plein cadre) est décrite dans [EXPLORATION_V2.md](../EXPLORATION_V2.md) et dans le rapport PDF généré par `webapp/release/build_v2_report.py`. Ne pas mélanger les chiffres V1 (CNN 93,03 %) et V2 (CNN 92,77 %).
+
 | Condition | Méthode | Accuracy | IC 95 % | F1 macro | Δ vs CNN (IC 95 %) | McNemar p | Appels CNN | Latence (ms) |
 |---|---|---:|---|---:|---|---:|---:|---:|
 | clean | CNN image entière | 93.03 % | [92.1 ; 93.9] | 93.15 % | — | — | 1.0 | 32.4 |

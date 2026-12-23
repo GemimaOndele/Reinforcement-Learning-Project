@@ -1,0 +1,137 @@
+name: SceneFocus complementary validation R1 R3
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths: ['.github/workflows/complementary-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scenefocus-complementary-r1-r3
+  cancel-in-progress: false
+env:
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  PYTHONUNBUFFERED: '1'
+  MPLBACKEND: Agg
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        seed: [42, 43, 44]
+        config: [baseline, legacy_window075, legacy_window100, lower_lr, lower_gamma, confidence_reward]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 63e2c40bbeaa1d8096b98c0cf6dc6c8af18466c5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50548364859
+          name: v2-cnn-frozen
+          path: cnn
+      - name: Verify frozen classifier
+        run: |
+          echo '6cb6facd61264a1e39e4e5224f01169a6bf37c5fde6e5ba5c5e34a605343af8a  cnn/resnet18_best.pt' | sha256sum -c -
+          test -s cnn/data_manifest.csv
+      - run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt kagglehub
+      - run: python scripts/download_intel_v2.py
+      - name: Train controlled exploratory comparison on validation only
+        env:
+          CONFIG: ${{ matrix.config }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          lr=0.0001; gamma=0.99; reward=label; ratio=1.0; protocol=relative_v2; flags=(--exploration-v2 --entropy-coef 0.01)
+          case "$CONFIG" in
+            baseline) ;;
+            legacy_window075) ratio=0.75; protocol=legacy; flags=() ;;
+            legacy_window100) protocol=legacy; flags=() ;;
+            lower_lr) lr=0.00005 ;;
+            lower_gamma) gamma=0.95 ;;
+            confidence_reward) reward=confidence ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p result_metadata
+          printf '{"config":"%s","seed":%s,"episodes":1000,"learning_rate":%s,"gamma":%s,"reward":"%s","initial_window_ratio":%s,"scientific_run_id":50548364859,"source_commit":"63e2c40bbeaa1d8096b98c0cf6dc6c8af18466c5"}\n' "$CONFIG" "$SEED" "$lr" "$gamma" "$reward" "$ratio" > result_metadata/protocol.json
+          python -m pip freeze > result_metadata/environment_versions.txt
+          sha256sum cnn/data_manifest.csv cnn/resnet18_best.pt > result_metadata/input_sha256.txt
+          python scripts/run_reinforce_intel.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --classifier cnn/resnet18_best.pt --output-dir result "${flags[@]}" --seed "$SEED" --episodes 1000 --batch-size 8 --eval-every-updates 25 --validation-limit 300 --validation-sample-seed 42 --initial-window-ratio "$ratio" --learning-rate "$lr" --gamma "$gamma" --train-reward-mode "$reward" --device cpu
+      - name: Attach protocol metadata
+        if: always()
+        run: mkdir -p result && cp -a result_metadata/. result/
+      - name: Plot real training logs
+        if: success()
+        run: python scripts/plot_reinforce.py --run-dir result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: complementary-${{ matrix.config }}-${{ matrix.seed }}
+          path: result/
+          retention-days: 30
+          if-no-files-found: warn
+  aggregate:
+    if: always()
+    needs: experiment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: complementary-*
+          path: inputs
+      - name: Verify and aggregate only successful validation results
+        run: |
+          python - <<'PY'
+          import json, csv, statistics, hashlib, pathlib
+          root = pathlib.Path('inputs')
+          out = pathlib.Path('summary'); out.mkdir()
+          configs = ['baseline','legacy_window075','legacy_window100','lower_lr','lower_gamma','confidence_reward']
+          seeds = [42,43,44]
+          rows=[]; missing=[]
+          for cfg in configs:
+              for seed in seeds:
+                  d=root/f'complementary-{cfg}-{seed}'
+                  p=d/'validation_selection.json'
+                  if not p.is_file():
+                      missing.append({'config':cfg,'seed':seed,'reason':'no eligible complete report'})
+                      continue
+                  r=json.loads(p.read_text()); protocol=json.loads((d/'protocol.json').read_text())
+                  assert r['seed']==seed and r['episodes']==1000 and r['test_used_for_selection'] is False
+                  assert r['commit']==protocol['source_commit'] and protocol['config']==cfg
+                  assert r['environment_kwargs']['initial_window_ratio']==protocol['initial_window_ratio']
+                  assert r['exploration_v2'] == (not cfg.startswith('legacy_'))
+                  assert r['learning_rate']==protocol['learning_rate'] and r['gamma']==protocol['gamma'] and r['train_reward_mode']==protocol['reward']
+                  assert r['classifier_sha256']=='6cb6facd61264a1e39e4e5224f01169a6bf37c5fde6e5ba5c5e34a605343af8a'
+                  assert hashlib.sha256((d/'best_reinforce_checkpoint.pt').read_bytes()).hexdigest()==r['selected_policy_sha256']
+                  m=r['full_validation']
+                  rows.append(dict(config=cfg,seed=seed,manifest_sha256=r['manifest_sha256'],macro_f1=m['macro_f1'],accuracy=m['accuracy'],mean_steps=m['mean_steps']))
+          assert len({r['manifest_sha256'] for r in rows})<=1
+          groups=[]
+          for cfg in configs:
+              rr=[r for r in rows if r['config']==cfg]
+              if rr:
+                  g={'config':cfg,'n':len(rr)}
+                  for k in ('macro_f1','accuracy','mean_steps'):
+                      g[k+'_mean']=statistics.mean([r[k] for r in rr]); g[k+'_std']=statistics.pstdev([r[k] for r in rr])
+                  groups.append(g)
+          (out/'complementary_results.json').write_text(json.dumps({'protocol':'V2 full-frame one-factor exploratory validation and separate paired legacy window comparison, 1000 episodes, no test selection','complete':not missing,'runs':rows,'groups':groups,'missing':missing},indent=2))
+          with (out/'complementary_results.csv').open('w',newline='') as f:
+              w=csv.DictWriter(f,fieldnames=['config','seed','manifest_sha256','macro_f1','accuracy','mean_steps']);w.writeheader();w.writerows(rows)
+          print('Complete eligible runs:',len(rows),'/',len(configs)*len(seeds))
+          if missing: raise SystemExit('Incomplete comparison: missing or ineligible configurations, see report')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: complementary-validation-summary
+          path: summary/
+          retention-days: 30

@@ -108,7 +108,10 @@ def main() -> None:
                         help="liste séparée par des virgules ; 'none' pour l'image propre seulement")
     parser.add_argument("--max-per-class", type=int, default=None, help="sous-échantillon stratifié (budget CPU)")
     parser.add_argument("--grid", action="store_true", help="ajoute la recherche en grille (confiance max + oracle) sur l'image propre")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=42,
+                        help="seed des perturbations, des recadrages aléatoires et du bootstrap")
+    parser.add_argument("--policy-seed", type=int, default=None,
+                        help="seed d'entraînement de la politique évaluée (distincte de --seed)")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--window-ratio", type=float, default=0.75)
     parser.add_argument("--max-steps", type=int, default=10)
@@ -117,7 +120,7 @@ def main() -> None:
     args = parser.parse_args()
 
     import torch
-    from src.agents.reinforce import ReinforceAgent
+    from src.agents.reinforce import ReinforceAgent, act_in_env
     from src.environment.data import ImagePathDataset
     from src.environment.region_selection import RegionSelectionEnv
     from src.models.classifier import SceneClassifier
@@ -149,8 +152,10 @@ def main() -> None:
         return policy.act(observation, deterministic=True)
 
     def make_env(images):
+        v2 = policy.config.mask_invalid_actions
         return RegionSelectionEnv(images=images, classifier=classifier, labels=None, reward_mode="confidence",
-                                  initial_window_ratio=args.window_ratio, max_steps=args.max_steps)
+                                  initial_window_ratio=1.0 if v2 else args.window_ratio, max_steps=args.max_steps,
+                                  relative_reward=v2, enforce_action_mask=v2)
 
     names = [] if args.perturbations.strip().lower() == "none" else [n.strip() for n in args.perturbations.split(",") if n.strip()]
     conditions = condition_grid(names)
@@ -163,6 +168,7 @@ def main() -> None:
         t0 = time.perf_counter()
         records = evaluate_images(images, predict=predict, act=act, make_env=make_env,
                                   window_ratio=args.window_ratio, seed=args.seed,
+                                  act_with_env=lambda obs, env: act_in_env(policy, obs, env, True),
                                   labels=truth if (args.grid and name == "clean") else None,
                                   with_grid=args.grid and name == "clean")
         summary = summarize(records, truth, classes, seed=args.seed)
@@ -193,8 +199,10 @@ def main() -> None:
 
     write_table(table_rows, args.output_dir)
     meta = {
-        "split": args.split, "images": len(rows), "seed": args.seed, "window_ratio": args.window_ratio,
-        "max_steps": args.max_steps, "policy_mode": "deterministic", "conditions": [c for c in all_summaries],
+        "split": args.split, "images": len(rows), "seed": args.seed,
+        "policy_seed": args.policy_seed, "window_ratio": args.window_ratio,
+        "max_steps": args.max_steps, "policy_mode": "deterministic",
+        "policy_initial_window_ratio": 1.0 if policy.config.mask_invalid_actions else args.window_ratio, "conditions": [c for c in all_summaries],
         "severities": {k: list(v) for k, v in DEFAULT_SEVERITIES.items()},
         "max_per_class": args.max_per_class, "test_used_for_selection": False,
         "classifier_sha256": sha256(args.classifier), "policy_sha256": sha256(args.policy),

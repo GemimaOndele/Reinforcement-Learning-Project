@@ -1,13 +1,17 @@
 name: R1 integration smoke
 on:
   push:
-    branches: [R1-reinforce-implementation]
+    branches: [R1-reinforce-implementation, dev, main, ci/update-r1-integration-snapshots, R3-environment-dqn]
+  workflow_dispatch:
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
     paths:
       - 'scripts/run_reinforce_intel.py'
       - 'tests/test_intel_runner.py'
       - 'src/agents/**'
+      - 'src/environment/**'
+      - 'src/models/**'
+      - 'src/data/**'
       - '.github/workflows/r1-integration.yml'
 permissions:
   contents: read
@@ -21,18 +25,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Overlay pinned R2 and R3 source snapshots in CI only
+      - name: Verify the exact checked-out integration commit
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          git fetch origin c76bff950d655379d2b6f134fb6811e3292e27c8 221f4c56e3881c8c8c70632b0ceda8e615edcd6d
-          git archive c76bff950d655379d2b6f134fb6811e3292e27c8 src/models/classifier.py | tar -x
-          git archive 221f4c56e3881c8c8c70632b0ceda8e615edcd6d src/environment | tar -x
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
       - name: Install CPU dependencies
         run: |
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install numpy pillow gymnasium scikit-learn pytest matplotlib
       - name: Run real-interface smoke (synthetic images and untrained CNN)
         run: |
-          python -m pytest -q tests/test_intel_runner.py
+          python -c "import src.models.classifier; import src.environment.factory"
+          python -m pytest -vv -rs tests/test_intel_runner.py

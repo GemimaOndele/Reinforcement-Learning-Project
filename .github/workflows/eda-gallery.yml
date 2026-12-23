@@ -1,0 +1,50 @@
+name: SceneFocus Intel EDA gallery verification
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths: ['.github/workflows/eda-gallery.yml', 'docs/generate_eda_gallery.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50548364859
+          name: v2-cnn-frozen
+          path: cnn
+      - run: python -m pip install kagglehub pillow
+      - run: python scripts/download_intel_v2.py
+      - run: python docs/generate_eda_gallery.py --data-root "$INTEL_ROOT" --manifest cnn/data_manifest.csv --output-dir gallery
+      - name: Verify the manifest-backed gallery without publishing photographs
+        run: |
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          from PIL import Image
+          p=Path("gallery")
+          m=json.loads((p/"gallery_provenance.json").read_text())
+          assert len(m["images"])==24
+          assert {r["split"] for r in m["images"]}=={"train"}
+          assert len({r["label"] for r in m["images"]})==6
+          assert m["gallery_sha256"]==hashlib.sha256((p/"intel_train_gallery.png").read_bytes()).hexdigest()
+          with Image.open(p/"intel_train_gallery.png") as im:
+              assert im.size==(800,1072)
+              im.verify()
+          print("24 real training images; six classes; all source hashes verified.")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eda-gallery-provenance
+          path: gallery/gallery_provenance.json
+          retention-days: 90
+          if-no-files-found: error

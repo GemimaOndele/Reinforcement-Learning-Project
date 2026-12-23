@@ -1,5 +1,7 @@
 # R4 — Résultats de l'évaluation CNN seul / CNN + REINFORCE
 
+> **Référence historique V1, seed 42 (run 48547512163).** Ces résultats ne sont pas ceux de la V2. La V2 (run 50548364859 : CNN réentraîné, 3 seeds de politique, départ plein cadre) est décrite dans [EXPLORATION_V2.md](EXPLORATION_V2.md) et dans le rapport PDF généré par `webapp/release/build_v2_report.py`. Ne pas mélanger les chiffres V1 (CNN 93,03 %) et V2 (CNN 92,77 %).
+
 Candidat évalué : CNN ResNet18 et politique REINFORCE de la préversion `scientific-candidate-seed42-bd3b78c`
 (seed 42, politique sélectionnée sur validation). Test officiel Intel : **3 000 images**, jamais utilisé pour un réglage.
 Exécution : run [48547512163](https://github.com/GemimaOndele/Reinforcement-Learning-Project/actions/runs/48547512163),

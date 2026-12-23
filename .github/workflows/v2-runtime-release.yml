@@ -1,0 +1,55 @@
+name: SceneFocus V2 runtime release
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths: ['.github/workflows/v2-runtime-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: scenefocus-v2-runtime-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download independently validated corrected run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 50548364859 -R GemimaOndele/Reinforcement-Learning-Project -D runtime-artifacts
+      - name: Verify scientific evidence before packaging
+        run: python webapp/release/verify_v2_release.py runtime-artifacts
+      - name: Package minimal immutable runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json, shutil, hashlib, zipfile
+          root = Path("runtime-artifacts")
+          freeze = json.loads((root / "v2-validation-freeze/frozen_selection.json").read_text())
+          seed = freeze["selected_seed"]
+          paths = [
+              "v2-cnn-frozen/resnet18_best.pt",
+              "v2-validation-freeze/frozen_selection.json",
+              f"v2-policy-seed-{seed}/best_reinforce_checkpoint.pt",
+              f"v2-policy-seed-{seed}/validation_selection.json",
+              "v2-r4-multi-seed-summary/r4_multi_seed_summary.json",
+              *[f"v2-r4-test-seed-{s}/r4_summary.json" for s in (42,43,44)]
+          ]
+          hashes = {p: hashlib.sha256((root / p).read_bytes()).hexdigest() for p in paths}
+          manifest = {"scientific_run_id":50548364859,"selected_seed":seed,"sha256":hashes}
+          archive = Path("scenefocus-v2-runtime.zip")
+          with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
+              for p in paths: z.write(root/p,p)
+              z.writestr("runtime_manifest.json",json.dumps(manifest,indent=2))
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              assert all(hashlib.sha256(z.read(p)).hexdigest()==v for p,v in hashes.items())
+          print("Runtime archive verified:", archive.stat().st_size)
+          PY
+      - name: Publish distinct V2 prerelease without touching V1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create scenefocus-v2-runtime-50548364859 scenefocus-v2-runtime.zip --target "$GITHUB_SHA" --prerelease --title "SceneFocus V2 — validated runtime" --notes "Corrected scientific run 50548364859; frozen selection on validation only. Three seeds and 13 R4 conditions independently verified. First action remains dominant, so adaptive exploration is not claimed. V1 releases unchanged."

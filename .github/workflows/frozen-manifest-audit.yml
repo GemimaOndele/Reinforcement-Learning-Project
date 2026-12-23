@@ -1,0 +1,39 @@
+name: SceneFocus frozen manifest audit
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths:
+      - '.github/workflows/frozen-manifest-audit.yml'
+      - 'src/data/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50548364859
+          name: v2-cnn-frozen
+          path: frozen
+      - run: python -m pip install -r requirements.txt kagglehub
+      - run: python scripts/download_intel_v2.py
+      - name: Regenerate manifest and collision audit from pinned dataset
+        run: |
+          python -m src.data.prepare_dataset --data-root "$INTEL_ROOT" --output audit/data_manifest.csv --audit-output audit/duplicate_label_audit.json --seed 42 --validation-fraction 0.2
+          sha256sum frozen/data_manifest.csv audit/data_manifest.csv
+          cmp frozen/data_manifest.csv audit/data_manifest.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frozen-manifest-audit
+          path: audit/
+          retention-days: 90
+          if-no-files-found: error

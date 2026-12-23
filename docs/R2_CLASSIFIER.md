@@ -12,7 +12,7 @@ python -m src.data.eda --data-root /chemin/vers/intel-image-classification
 python -m src.data.prepare_dataset --data-root /chemin/vers/intel-image-classification --seed 42 --output outputs/data_manifest.csv --audit-output outputs/duplicate_label_audit.json
 ```
 
-Le manifeste `outputs/data_manifest.csv` référence les images sans les copier et inclut le SHA-256 de chaque fichier. Le rapport `outputs/duplicate_label_audit.json` est régénéré par la même exécution à partir des fichiers réellement scannés ; il consigne les groupes de doublons, les chemins, labels, splits et règles appliquées. Les copies binaires identiques sont dédupliquées dans `seg_train`; toute copie présente dans `seg_test` est exclue du train/validation, tandis que les fichiers du test officiel sont conservés. La politique de résolution dépend du split : les copies train d'un contenu présent dans le test officiel sont exclues, sans modifier les lignes du test ; les contenus identiques avec labels contradictoires uniquement dans le train sont tous mis en quarantaine. Si le test officiel contient lui-même un même contenu sous plusieurs labels, la préparation échoue avec un diagnostic listant les chemins, labels et splits concernés, car le test ne peut plus être interprété sans ambiguïté. Aucun label n'est deviné et aucun fichier source n'est modifié ou supprimé. L'audit JSON consigne les groupes de doublons et la règle appliquée pour chacun. Le reste de `seg_train` est séparé de manière stratifiée (80 % train, 20 % validation).
+Le manifeste `outputs/data_manifest.csv` référence les images sans les copier et inclut le SHA-256 de chaque fichier. Les copies binaires identiques sont dédupliquées dans `seg_train`; toute copie présente dans `seg_test` est exclue du train/validation, tandis que les fichiers du test officiel sont conservés. Les conflits de labels limités au train sont mis en quarantaine ; toutes les copies train des contenus présents dans le test officiel sont exclues. Seule une ambiguïté de labels au sein du test officiel provoque un arrêt. Le rapport JSON d’audit est régénéré à partir du même scan que le manifeste et consigne les groupes de doublons, chemins, labels, splits et règles appliquées. Le reste de `seg_train` est séparé de manière stratifiée (80 % train, 20 % validation).
 
 ## Entraînement et évaluation
 
@@ -42,13 +42,12 @@ python -m pytest -q tests/test_data_pipeline.py tests/test_classifier.py
 python -m compileall -q src scripts tests
 ```
 
-
 ## Analyse exploratoire (EDA)
 
-Le rapport vérifié et les graphiques sont disponibles ici :
 - [Rapport EDA détaillé](EDA_R2.md)
 - [Métadonnées EDA JSON](../outputs/eda_report.json)
 - [Répartition des classes](figures/class_distribution.svg)
 - [Distribution des hauteurs](figures/image_heights.svg)
+- [Guide Colab R2](../notebooks/R2_COLAB_GUIDE.md)
 
-Le notebook et les consignes d'exécution GPU sont décrits dans [le guide Colab R2](../notebooks/R2_COLAB_GUIDE.md). Les métriques finales ne sont pas incluses avant l'entraînement réel.
+Les reproductions CPU R2 et les résultats du CNN gelé V2 sont des campagnes distinctes.

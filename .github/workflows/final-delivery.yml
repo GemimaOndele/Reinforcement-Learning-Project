@@ -1,0 +1,159 @@
+name: SceneFocus final submission
+on:
+  push:
+    branches: [integration-v2-exploration]
+    paths: ['webapp/release/trigger.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scenefocus-final-submission
+  cancel-in-progress: false
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scenefocus
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: scenefocus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scenefocus -d scenefocus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://scenefocus:local_ci_only@localhost:5432/scenefocus
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select latest successful corrected V2 scientific run and download artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          repo = "GemimaOndele/Reinforcement-Learning-Project"
+          pages = json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/actions/runs?per_page=100"],text=True))
+          runs = [run for page in pages for run in page["workflow_runs"]]
+          candidates = []
+          for run in runs:
+              if run.get("name") != "SceneFocus exploration v2" or run.get("head_branch") != "integration-v2-exploration" or run.get("status") != "completed" or run.get("conclusion") != "success":
+                  continue
+              if subprocess.run(["git","merge-base","--is-ancestor","3ebaf8e0fe0311999195bed8fab6b9d41b2619a9",run["head_sha"]],check=False).returncode == 0:
+                  if subprocess.run(["git","merge-base","--is-ancestor",run["head_sha"],"HEAD"],check=False).returncode == 0:
+                      candidates.append(run)
+          if not candidates:
+              raise SystemExit("No successful V2 run includes the corrected directional-exploration commit.")
+          run=max(candidates,key=lambda x:x["created_at"]); root=f"release-artifacts/{run['id']}"
+          os.makedirs(root,exist_ok=True); subprocess.run(["gh","run","download",str(run["id"]),"-R",repo,"-D",root],check=True)
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write(f"SCIENTIFIC_RUN_ID={run['id']}\nSCIENTIFIC_RUN_SHA={run['head_sha']}\nARTIFACT_ROOT={root}\n")
+          print(f"Selected V2 run {run['id']} at {run['head_sha']}")
+          PY
+      - name: Verify scientific provenance and diversity gate
+        run: python webapp/release/verify_v2_release.py "$ARTIFACT_ROOT"
+      - name: Verify reproducible BI snapshot
+        run: |
+          if [ "$SCIENTIFIC_RUN_ID" = "50548364859" ]; then
+            python docs/bi/export_r4_bi.py "$ARTIFACT_ROOT" /tmp/scenefocus-bi.csv --run-id "$SCIENTIFIC_RUN_ID"
+            cmp /tmp/scenefocus-bi.csv docs/bi/SceneFocus_R4_scientific.csv
+          else
+            echo "BI snapshot documents the historical run 50548364859; no replacement claimed."
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install system and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg poppler-utils
+          python -m pip install --upgrade pip
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt -r webapp/requirements.txt reportlab pillow kagglehub playwright pypdf
+          python -m playwright install --with-deps chromium
+      - name: Build React frontend with real licensed footage
+        env:
+          SCENEFOCUS_REQUIRE_REAL_VIDEOS: '1'
+        working-directory: webapp/frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Configure exact frozen checkpoints
+        run: |
+          seed=$(python -c "import json; print(json.load(open('$ARTIFACT_ROOT/v2-validation-freeze/frozen_selection.json'))['selected_seed'])")
+          echo "SCENEFOCUS_CNN=$ARTIFACT_ROOT/v2-cnn-frozen/resnet18_best.pt" >> "$GITHUB_ENV"
+          echo "SCENEFOCUS_POLICY=$ARTIFACT_ROOT/v2-policy-seed-$seed/best_reinforce_checkpoint.pt" >> "$GITHUB_ENV"
+          echo "SCENEFOCUS_SELECTION=$ARTIFACT_ROOT/v2-policy-seed-$seed/validation_selection.json" >> "$GITHUB_ENV"
+          echo "SCENEFOCUS_RESULTS=$ARTIFACT_ROOT" >> "$GITHUB_ENV"
+      - name: Download pinned Intel dataset
+        run: python scripts/download_intel_v2.py
+      - name: Start real app and wait for model readiness
+        run: |
+          mkdir -p delivery
+          python -m uvicorn webapp.api:app --host 127.0.0.1 --port 8000 > delivery/api.log 2>&1 &
+          echo $! > delivery/api.pid
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --silent --show-error --fail --max-time 5 http://127.0.0.1:8000/readyz; then ready=1; break; fi
+            sleep 5
+          done
+          if [ "$ready" != 1 ]; then cat delivery/api.log; exit 1; fi
+          curl --fail http://127.0.0.1:8000/api/status
+      - name: Record actual browser demo with CNN, REINFORCE and PostgreSQL
+        run: python webapp/release/record_v2_demo.py
+      - name: Generate and validate scientific PDF
+        run: |
+          python webapp/release/build_v2_report.py --artifacts "$ARTIFACT_ROOT" --screenshots delivery/demo --output delivery/Rapport_SceneFocus_AI.pdf --run-id "$SCIENTIFIC_RUN_ID" --source-sha "$SCIENTIFIC_RUN_SHA"
+          pdfinfo delivery/Rapport_SceneFocus_AI.pdf
+          python - <<'PY'
+          from pypdf import PdfReader
+          reader=PdfReader("delivery/Rapport_SceneFocus_AI.pdf")
+          assert 3 <= len(reader.pages) <= 12, "Unexpected report length, including multimedia annex"
+          from pathlib import Path
+          annex = next((p.extract_text() for p in reader.pages if "Supervision multimédia" in p.extract_text()), "")
+          assert "Analyse vidéo" in annex, "Missing multimedia evidence annex"
+          for name in ("08-global-supervision.png", "09-video-analysis.png", "demo-video-observations.json"):
+              assert (Path("delivery/demo") / name).stat().st_size > 0
+          assert any("Annexe E" in page.extract_text() and "BigQuery" in page.extract_text() for page in reader.pages), "Missing BI annex"
+          assert all(page.extract_text().strip() for page in reader.pages)
+          PY
+      - name: Restore only the generated source catalogue before archiving the exact commit
+        run: |
+          git restore --source=HEAD -- webapp/frontend/src/realVideoCatalog.ts
+          git diff --exit-code -- webapp/frontend/src/realVideoCatalog.ts
+      - name: Assemble and verify source + evidence ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pwsh -File webapp/package-submission.ps1 -CodeRoot "$PWD" -ArtifactRoot "$ARTIFACT_ROOT" -Report "$PWD/delivery/Rapport_SceneFocus_AI.pdf" -Video "$PWD/delivery/demo/SceneFocus_AI_Demonstration.mp4" -OutputZip "$PWD/delivery/SceneFocus_AI_Submission.zip" -ScientificRunId "$SCIENTIFIC_RUN_ID" -DemoEvidence "$PWD/delivery/demo"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SceneFocus-AI-final-submission
+          path: |
+            delivery/Rapport_SceneFocus_AI.pdf
+            delivery/demo/SceneFocus_AI_Demonstration.mp4
+            delivery/demo/demo-analysis.json
+            delivery/demo/demo-live-events.json
+            delivery/demo/demo-rendered-roi.json
+            delivery/demo/demo-simulation.json
+            delivery/demo/demo-history.csv
+            delivery/demo/demo-video-observations.json
+            delivery/demo/demo-screen-director.json
+            delivery/demo/video_provenance.json
+            delivery/demo/real-video-provenance.json
+            delivery/demo/mumbai-street.webm
+            delivery/demo/aberffraw-beach.webm
+            delivery/demo/*.png
+            delivery/SceneFocus_AI_Submission.zip
+          retention-days: 30

@@ -108,7 +108,7 @@ def file_sha256(path: Path) -> str:
 def evaluate_seed(args, seed: int) -> dict:
     from src.environment import create_env_from_manifest
     from src.models.classifier import SceneClassifier
-    from src.agents.reinforce import ReinforceAgent
+    from src.agents.reinforce import ReinforceAgent, act_in_env
 
     with args.manifest.open(newline="", encoding="utf-8") as stream:
         rows = [row for row in csv.DictReader(stream) if row.get("split") == args.split]
@@ -136,7 +136,8 @@ def evaluate_seed(args, seed: int) -> dict:
     env = create_env_from_manifest(
         data_root=args.data_root, manifest_path=args.manifest,
         checkpoint_path=args.classifier, classifier=classifier, split=args.split,
-        max_steps=args.max_steps, initial_window_ratio=args.window_ratio,
+        max_steps=args.max_steps, initial_window_ratio=1.0 if policy.config.mask_invalid_actions else args.window_ratio,
+        relative_reward=policy.config.mask_invalid_actions, enforce_action_mask=policy.config.mask_invalid_actions,
         no_improvement_patience=args.no_improvement_patience,
         no_improvement_mode=args.no_improvement_mode,
     )
@@ -184,7 +185,7 @@ def evaluate_seed(args, seed: int) -> dict:
             total_reward, episode_steps = 0.0, 0
             terminated = truncated = False
             while not (terminated or truncated):
-                action = policy.act(observation, deterministic=not args.stochastic_policy)
+                action = act_in_env(policy, observation, env, deterministic=not args.stochastic_policy)
                 observation, reward, terminated, truncated, info = env.step(action)
                 total_reward += float(reward)
                 episode_steps += 1
@@ -199,7 +200,7 @@ def evaluate_seed(args, seed: int) -> dict:
             if not np.allclose(final_probs, selected_probs, rtol=1e-5, atol=1e-6):
                 raise RuntimeError(f"selected window/probabilities mismatch on image index {index}")
             predictions["reinforce"].append(int(final_probs.argmax()))
-            calls["reinforce"] += int(info["step"]) + 1
+            calls["reinforce"] += int(info["step"]) + 2
             steps["reinforce"].append(episode_steps)
             rewards.append(total_reward)
             latencies["reinforce"].append(elapsed)
@@ -207,7 +208,7 @@ def evaluate_seed(args, seed: int) -> dict:
                 "image_index": index, "filepath": row["filepath"], "true_label": row["label"],
                 "prediction": classes[int(final_probs.argmax())],
                 "best_window_xyxy": list(selected_box), "best_score": float(info["best_score"]),
-                "steps": episode_steps, "classifier_calls": int(info["step"]) + 1,
+                "steps": episode_steps, "classifier_calls": int(info["step"]) + 2,
                 "stop_reason": info["stop_reason"], "episode_reward": total_reward,
                 "probabilities": final_probs.tolist(), "trajectory": info["trajectory"],
                 "selected_window_recomputed": True,

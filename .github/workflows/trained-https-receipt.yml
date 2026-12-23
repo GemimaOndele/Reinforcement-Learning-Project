@@ -1,0 +1,29 @@
+name: SceneFocus trained HTTPS receipt
+on:
+  push:
+    branches: [integration-candidate]
+    paths:
+      - '.github/workflows/trained-https-receipt.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python scripts/prepare_candidate_render.py
+          python -m pip install numpy pillow kagglehub playwright
+          python -m playwright install --with-deps chromium
+      - run: python -m scripts.trained_https_receipt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trained-https-receipt
+          path: trained-https-receipt/
+          retention-days: 14

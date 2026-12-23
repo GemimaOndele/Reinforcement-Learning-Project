@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import subprocess
 import sys
@@ -24,10 +25,9 @@ def summarize_runs(reports: list[dict]) -> dict:
             "std": statistics.pstdev(values),
             "values": values,
         }
-    # reset performs two predictions (full-image baseline + initial crop),
-    # followed by one classifier prediction for every environment action.
+    # R3 v2 makes two inferences at reset, then one per action.
     call_values = [
-        float(report["full_validation"]["mean_steps"]) + 2.0
+        float(report["full_validation"]["mean_steps"]) + float(report.get("classifier_calls_at_reset", 1))
         for report in reports
     ]
     summary["mean_classifier_calls"] = {
@@ -56,6 +56,8 @@ def main() -> None:
     parser.add_argument("--validation-limit", type=int, default=300)
     parser.add_argument("--max-steps", type=int, default=10)
     parser.add_argument("--device", default="auto")
+    parser.add_argument("--exploration-v2", action="store_true")
+    parser.add_argument("--entropy-coef", type=float, default=.01)
     args = parser.parse_args()
     try:
         seeds = [int(value.strip()) for value in args.seeds.split(",") if value.strip()]
@@ -86,6 +88,8 @@ def main() -> None:
             "--validation-limit", str(args.validation_limit),
             "--max-steps", str(args.max_steps), "--device", args.device,
         ]
+        if args.exploration_v2:
+            command += ["--exploration-v2", "--entropy-coef", str(args.entropy_coef)]
         subprocess.run(command, check=True, cwd=root)
         report_path = run_dir / "validation_selection.json"
         if not report_path.is_file():

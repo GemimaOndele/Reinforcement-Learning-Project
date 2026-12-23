@@ -1,10 +1,10 @@
 name: R1 integration smoke
 on:
   push:
-    branches: [R1-reinforce-implementation, dev, ci/update-r1-integration-snapshots, R3-environment-dqn]
+    branches: [R1-reinforce-implementation, dev, main, ci/update-r1-integration-snapshots, R3-environment-dqn]
   workflow_dispatch:
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
     paths:
       - 'scripts/run_reinforce_intel.py'
       - 'tests/test_intel_runner.py'

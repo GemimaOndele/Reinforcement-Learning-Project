@@ -10,6 +10,7 @@ DEFAULT_CLASS_NAMES = (
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 
+
 class ImagePathDataset:
     """Lazy RGB image sequence backed by paths; decodes only on indexing."""
 
@@ -22,11 +23,9 @@ class ImagePathDataset:
         return len(self.paths)
 
     def __getitem__(self, index):
-        # Handle slices before indexing the tuple: tuple[slice] is a tuple,
-        # not a path, and must not be passed to Image.open().
+        path = self.paths[index]
         if isinstance(index, slice):
             return [self[item] for item in range(*index.indices(len(self)))]
-        path = self.paths[index]
         with Image.open(path) as image:
             return np.asarray(image.convert("RGB"), dtype=np.uint8)
 

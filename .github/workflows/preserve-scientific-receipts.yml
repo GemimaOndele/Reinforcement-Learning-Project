@@ -1,0 +1,68 @@
+name: Preserve verified scientific receipts
+on:
+  push:
+    branches: [integration-candidate]
+    paths:
+      - '.github/workflows/preserve-scientific-receipts.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: trained-https-receipt
+          run-id: 48382145497
+          github-token: ${{ github.token }}
+          path: evidence/https
+      - uses: actions/download-artifact@v4
+        with:
+          name: trained-candidate-browser-receipt
+          run-id: 48382363918
+          github-token: ${{ github.token }}
+          path: evidence/ci
+      - name: Validate receipt contents and package only verified evidence
+        run: |
+          python - <<'PY'
+          import hashlib,json,shutil,zipfile
+          from pathlib import Path
+          labels={'buildings','forest','glacier','mountain','sea','street'}
+          root=Path('evidence')
+          checks={'six_real_photos_offline_parity_roi_json_csv','blur','noise','occlusion'}
+          for kind,scope in [('https','trained-candidate-https'),('ci','trained-candidate-ci-browser')]:
+              folder=root/kind
+              receipt,=folder.rglob('receipt.json')
+              d=json.loads(receipt.read_text())
+              assert d['scope']==scope and d['complete'] is True and d['scientific_run']==48353560936
+              assert len(d['images'])==6 and {x['true_label'] for x in d['images']}==labels
+              assert all(x['matches_offline'] is True for x in d['images'])
+              needed=checks|({'six_image_batch_csv'} if kind=='ci' else set())
+              assert all(d['checks'].get(k)=='passed' for k in needed)
+              for label in labels:
+                  assert (receipt.parent/f'analysis-{label}.png').stat().st_size>0
+                  assert (receipt.parent/f'{label}.json').stat().st_size>0
+              for name in ['history','laboratoire','robustesse-blur','robustesse-noise','robustesse-occlusion']:
+                  assert (receipt.parent/f'{name}.png').stat().st_size>0
+              if kind=='ci': assert (receipt.parent/'history-batch.png').stat().st_size>0
+              print(kind, len(d['images']), d['checks'])
+              # Do not publish the runtime log; it is not required as an evidence file.
+              for p in folder.rglob('*.log'): p.unlink()
+          shutil.copyfile('docs/SCIENTIFIC_CANDIDATE_RESULTS.md',root/'BILAN_SCIENTIFIQUE.md')
+          files=sorted(p for p in root.rglob('*') if p.is_file())
+          (root/'MANIFEST_SHA256.txt').write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(root).as_posix()}\n' for p in files))
+          with zipfile.ZipFile('scenefocus-seed42-recettes-verifiees.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob('*')):
+                  if p.is_file(): z.write(p,p.relative_to(root).as_posix())
+          with zipfile.ZipFile('scenefocus-seed42-recettes-verifiees.zip') as z: assert z.testzip() is None
+          PY
+      - name: Attach durable proof to existing candidate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload scientific-candidate-seed42-bd3b78c scenefocus-seed42-recettes-verifiees.zip

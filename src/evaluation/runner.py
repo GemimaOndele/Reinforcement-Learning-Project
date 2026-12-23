@@ -73,6 +73,7 @@ def evaluate_images(
     seed: int = 42,
     labels: Sequence[int] | None = None,
     with_grid: bool = False,
+    act_with_env=None,
 ) -> list[dict]:
     """Évalue chaque image avec toutes les méthodes ; renvoie un enregistrement par image.
 
@@ -108,7 +109,7 @@ def evaluate_images(
                 obs, info = env.reset(seed=seed + index, options={"image_index": index})
                 steps, total_reward, done = 0, 0.0, False
                 while not done:
-                    obs, reward, terminated, truncated, info = env.step(int(act(obs)))
+                    obs, reward, terminated, truncated, info = env.step(int(act_with_env(obs, env) if act_with_env is not None else act(obs)))
                     steps += 1
                     total_reward += float(reward)
                     done = terminated or truncated
@@ -118,7 +119,7 @@ def evaluate_images(
                 rec["box"]["reinforce"] = [int(v) for v in info["best_window_xyxy"]]
                 rec["reinforce"] = {
                     "steps": steps,
-                    "classifier_calls": int(info["step"]) + 1,
+                    "classifier_calls": int(info["step"]) + (2 if "baseline_score" in info else 1),
                     "reward": total_reward,
                     "stop_reason": info.get("stop_reason"),
                     "actions": [t["action"] for t in info.get("trajectory", [])[1:]],
@@ -162,6 +163,17 @@ def summarize(records: Sequence[dict], truth: Sequence[int], class_names: Sequen
             metrics["mean_steps"] = float(np.mean([r["reinforce"]["steps"] for r in records]))
             metrics["mean_classifier_calls"] = float(np.mean([r["reinforce"]["classifier_calls"] for r in records]))
             metrics["mean_episode_reward"] = float(np.mean([r["reinforce"]["reward"] for r in records]))
+            changed_roi = [
+                tuple(r["box"]["reinforce"]) != tuple(r["box"]["full_image"])
+                for r in records
+            ]
+            metrics["changed_final_roi_fraction"] = float(np.mean(changed_roi))
+            changed_indices = [i for i, changed in enumerate(changed_roi) if changed]
+            metrics["changed_final_roi_images"] = len(changed_indices)
+            metrics["changed_final_roi_accuracy"] = (
+                float(np.mean([preds[i] == truth[i] for i in changed_indices]))
+                if changed_indices else None
+            )
             stops: dict[str, int] = {}
             for r in records:
                 key = str(r["reinforce"]["stop_reason"])

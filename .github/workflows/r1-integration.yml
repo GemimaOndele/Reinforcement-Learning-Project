@@ -27,8 +27,8 @@ jobs:
           python-version: '3.11'
       - name: Overlay pinned R2 and R3 source snapshots in CI only
         run: |
-          git fetch origin ecc80092babd743727f81584e6eca787fd1a2b52 e69070eb5cba6d424e465c1d9488416c29e75696
-          git archive ecc80092babd743727f81584e6eca787fd1a2b52 src/models/classifier.py | tar -x
+          git fetch origin b8db79f3820b9923f73b117ce4d51dca9955747a e69070eb5cba6d424e465c1d9488416c29e75696
+          git archive b8db79f3820b9923f73b117ce4d51dca9955747a src/models/classifier.py | tar -x
           git archive e69070eb5cba6d424e465c1d9488416c29e75696 src/environment | tar -x
       - name: Install CPU dependencies
         run: |
